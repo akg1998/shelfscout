@@ -17,10 +17,6 @@ import { SERVICE_API } from "./service.js";
 // The user's choice is kept on its own, like the language (see lang.js).
 const KEY = "shelfscout.count";
 
-// Browsers can tell sites that their user does not want to be tracked.
-// These counts follow nobody, but we respect the wish anyway.
-export const browserSaysNo = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-
 function switchedOff() {
   try {
     return localStorage.getItem(KEY) === "off";
@@ -29,7 +25,10 @@ function switchedOff() {
   }
 }
 
-export const countingOn = () => Boolean(SERVICE_API) && !browserSaysNo && !switchedOff();
+// Counting is on in every browser, also in those that send a "do not track"
+// signal (Brave does by default): these counts follow nobody. The switch on
+// the About screen turns it off.
+export const countingOn = () => Boolean(SERVICE_API) && !switchedOff();
 
 // The switch on the About screen.
 export function setCounting(on) {

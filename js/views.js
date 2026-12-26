@@ -13,7 +13,7 @@ import { canLocate } from "./locate.js";
 import { SHARED_API, sharingOn } from "./shared.js";
 import { t, german, lang } from "./lang.js";
 import { SERVICE_API } from "./service.js";
-import { countingOn, browserSaysNo } from "./count.js";
+import { countingOn } from "./count.js";
 
 // Make user-typed text safe to place inside HTML.
 export const esc = (text) =>
@@ -675,9 +675,7 @@ export function viewStores(ui) {
 
 // What the anonymous counts are, and the switch to turn them off (see count.js).
 function countingNote() {
-  const state = browserSaysNo
-    ? t("Off, because your browser asks websites not to track you.", "Aus, weil dein Browser Websites bittet, dich nicht zu verfolgen.")
-    : `<button class="btn" data-action="toggle-counting" aria-pressed="${countingOn()}">
+  const state = `<button class="btn" data-action="toggle-counting" aria-pressed="${countingOn()}">
         ${countingOn() ? t("Counting is on · switch off", "Zählung ist an · ausschalten") : t("Counting is off · switch on", "Zählung ist aus · einschalten")}
       </button>`;
   return `
