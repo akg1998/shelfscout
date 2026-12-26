@@ -117,37 +117,33 @@ export async function searchOnline(query, chain) {
   return [...inChain.map((product) => ({ ...product, listed: true })), ...rest].slice(0, 10);
 }
 
-// Photos of a product as sold in Germany: [{ name, brand, image }], one per
-// brand, at most six. Only products whose name contains the word that names
-// the thing are shown (in German the last word: "Frische Hefe" -> "hefe"):
-// a wrong picture is worse than none. Products recorded for the user's chain
-// come first and carry seen = true.
+// Photos of a product as sold in Germany: [{ name, brand, image }], at most
+// six. Only products whose name contains the word that names the thing are
+// shown (in German the last word: "Frische Hefe" -> "hefe"): a wrong picture
+// is worse than none.
+//
+// Which photos: with a chain given, only products that the database records
+// for that chain, so a Lidl shopper is not shown what only Edeka sells.
+// Without a chain (no store selected, or the user asked for other shops),
+// products from anywhere in Germany, one per brand.
 export async function fetchPhotos(germanName, chain) {
   // "Pfirsiche & Nektarinen" -> "Pfirsiche", "Blätterteig (TK)" -> "Blätterteig"
   const text = germanName.split(/[&(,]/)[0].trim();
   const key = normalize(text).split(" ").filter((word) => word.length >= 4).pop() || normalize(text);
-  const fields = "code,product_name,brands,image_front_small_url";
   const word = STORE_WORDS[chain];
-  const [inChain, all] = await Promise.all([
-    word ? askDatabase(`${text} stores:"${word}"`, fields).catch(() => []) : [],
-    askDatabase(text, fields),
-  ]);
-  const seenCodes = new Set(inChain.map((hit) => hit.code));
-  const hits = [...inChain, ...all.filter((hit) => !seenCodes.has(hit.code))];
+  const hits = await askDatabase(word ? `${text} stores:"${word}"` : text, "code,product_name,brands,image_front_small_url");
 
-  // With a chain chosen, a product that carries another chain's name is that
-  // chain's own brand: the user will not find it in their store.
-  const otherChains = word ? [...new Set(Object.values(STORE_WORDS))].filter((other) => other !== word) : [];
-
-  const brands = new Set();
+  // Within one chain many products carry the chain's own brand, so there
+  // each product name counts once; across all shops each brand counts once.
+  const taken = new Set();
   const photos = [];
   for (const hit of hits) {
     const name = (hit.product_name || "").trim();
     const brand = tidyBrand(hit.brands);
-    if (otherChains.some((other) => `${brand} ${name}`.toLowerCase().includes(other))) continue;
-    if (!name || !hit.image_front_small_url || !normalize(name).includes(key) || brands.has(brand.toLowerCase())) continue;
-    brands.add(brand.toLowerCase());
-    photos.push({ name: name.length > 44 ? name.slice(0, 42) + "…" : name, brand, image: hit.image_front_small_url, seen: seenCodes.has(hit.code) });
+    const mark = (word ? name : brand).toLowerCase();
+    if (!name || !hit.image_front_small_url || !normalize(name).includes(key) || taken.has(mark)) continue;
+    taken.add(mark);
+    photos.push({ name: name.length > 44 ? name.slice(0, 42) + "…" : name, brand, image: hit.image_front_small_url });
     if (photos.length === 6) break;
   }
   return photos;

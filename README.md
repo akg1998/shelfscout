@@ -19,7 +19,7 @@ ShelfScout is a free web app. It needs no account, shows no adverts and is not a
 - **Understands words it has no entry for.** Type "coconut powder" or "besan" and an AI helper works out which product you mean, its German name and its section. It is marked as a suggestion.
 - **Finds a product from a photo.** Take or upload a photo of one product or its barcode, for example an empty pack from home, and the app says what it is and where to find it.
 - **Shows what it looks like.** One tap loads real photos of the product as sold in Germany, so you recognise the pack on the shelf.
-- **Knows where you shop.** Choose your store with "Use my current location" or from a list of chains. Brand products and photos recorded for that chain then come first, marked "Seen at …", and the chain's weekly offers are one tap away.
+- **Knows where you shop.** Choose your store with "Use my current location" or from a list of chains. The product photos are then only those recorded for that chain, brand products recorded for it come first, marked "Seen at …", and the chain's weekly offers are one tap away.
 - **Checks where you are.** "Am I in the right place?": tap the sign you are standing under and the app says whether your product is there, or which sign to look for instead.
 - **Lets you browse the store.** The Areas tab lists all 25 store sections in the order you usually walk through a German supermarket, from the entrance to the checkout.
 - **Keeps a shopping list** that is sorted by store section, in that same walking order.

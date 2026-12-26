@@ -68,7 +68,7 @@ function onlineBlock(ui, text) {
           <button class="add" data-action="add-online" data-index="${i}" aria-label="${t("Add to shopping list", "Auf die Einkaufsliste")}: ${esc(item.name)}">+</button>
         </li>`).join("")}
     </ul>
-    <p class="muted">${t("Product data from Open Food Facts. The area is worked out from the food category.", "Produktdaten von Open Food Facts. Der Bereich ergibt sich aus der Produktkategorie.")}${myChain() ? " " + t(`“Seen at ${esc(myChain())}” means a volunteer recorded the product there. A product without that mark may be sold there too.`, `„Bei ${esc(myChain())} gesehen“ heißt: Freiwillige haben das Produkt dort eingetragen. Ein Produkt ohne diese Marke kann es dort trotzdem geben.`) : ""}</p>`;
+    <p class="muted">${t("Data: Open Food Facts.", "Daten: Open Food Facts.")}${myChain() ? " " + t(`“Seen at ${esc(myChain())}” means recorded there by volunteers.`, `„Bei ${esc(myChain())} gesehen“ heißt: von Freiwilligen dort eingetragen.`) : ""}</p>`;
 }
 
 // The overhead sign: the one thing to look for in the store.
@@ -85,11 +85,7 @@ function signBoard(section) {
 // differently, so this is a hint and the sign is what to rely on.
 function usualPlaceCard(section) {
   return `
-    <div class="card hint">
-      <p class="eyebrow">${t("Usual place", "Üblicher Platz")}</p>
-      <p><strong>${esc(section.usualPlace)}</strong></p>
-      <p class="muted">${t("Every store is laid out a little differently. The sign is what to look for.", "Jeder Markt ist etwas anders aufgebaut. Verlass dich auf das Schild.")}</p>
-    </div>`;
+    <p class="where"><span class="eyebrow">${t("Usually", "Meist")}</span><strong>${esc(section.usualPlace)}</strong></p>`;
 }
 
 // Links to each chain's own page for this week's offers, which change weekly.
@@ -97,7 +93,6 @@ function offersCard() {
   return `
     <div class="card">
       <h2>${t("This week's offers", "Angebote der Woche")}</h2>
-      <p class="muted">${t("Offers change every week, so these links go to each chain's own page.", "Angebote wechseln jede Woche, deshalb führen diese Links zur Seite der jeweiligen Kette.")}</p>
       <div class="chips">
         ${Object.entries(OFFERS)
           .sort(([a], [b]) => (b === myChain()) - (a === myChain())) // the user's own chain first
@@ -273,28 +268,39 @@ function panel(ui, id, title, body) {
 
 // Real photos of the product as sold in Germany, from Open Food Facts (see
 // online.js). They load on a tap; after the first tap they load by
-// themselves until the user switches that off on the About screen.
+// themselves until the user switches that off on the About screen. With a
+// store selected they are the photos recorded for that store's chain only;
+// without one, examples from any shop.
 function photosBlock(product, ui) {
   if (product.custom) return "";
   const photos = ui.photos?.id === product.id ? ui.photos : null;
   if (!photos) {
     return `
-      <button class="btn btn-wide" data-action="show-photos" data-id="${product.id}">${t("Show photos of this product", "Fotos von diesem Produkt zeigen")}</button>
-      <p class="muted">${t("Loads example photos from Open Food Facts.", "Lädt Beispielfotos von Open Food Facts.")}</p>`;
+      <button class="btn btn-wide" data-action="show-photos" data-id="${product.id}">${t("Show photos (from Open Food Facts)", "Fotos zeigen (von Open Food Facts)")}</button>`;
   }
   if (photos.loading) return `<p class="muted" role="status">${t("Loading photos…", "Lade Fotos …")}</p>`;
   if (photos.error) return `<p class="notice" role="status">${esc(photos.error)}</p>`;
-  if (!photos.items.length) return `<p class="muted" role="status">${t("No photos found for this product.", "Keine Fotos zu diesem Produkt gefunden.")}</p>`;
+
+  // With a store selected, the photos are those recorded for its chain only.
+  const chain = photos.chain ? esc(photos.chain) : "";
+  if (!photos.items.length) {
+    return chain ? `
+      <p class="muted" role="status">${t(`No photo recorded for ${chain} yet. ${chain} may still sell it.`, `Für ${chain} ist noch kein Foto eingetragen. ${chain} kann es trotzdem führen.`)}</p>
+      <button class="btn" data-action="show-other-photos" data-id="${product.id}">${t("Show photos from other shops", "Fotos aus anderen Märkten zeigen")}</button>`
+      : `<p class="muted" role="status">${t("No photos found for this product.", "Keine Fotos zu diesem Produkt gefunden.")}</p>`;
+  }
   return `
-    <h2>${t("What it looks like", "So sieht es aus")}</h2>
+    <h2>${chain ? t(`What it looks like at ${chain}`, `So sieht es bei ${chain} aus`) : t("What it looks like", "So sieht es aus")}</h2>
     <div class="photos">
       ${photos.items.map((item) => `
         <figure class="photo">
           <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" width="120" height="120">
-          <figcaption>${esc(item.name)}${item.brand ? `<span>${esc(item.brand)}</span>` : ""}${item.seen ? `<span class="pill pill-seen">${t(`Seen at ${esc(myChain())}`, `Bei ${esc(myChain())} gesehen`)}</span>` : ""}</figcaption>
+          <figcaption>${esc(item.name)}${item.brand ? `<span>${esc(item.brand)}</span>` : ""}</figcaption>
         </figure>`).join("")}
     </div>
-    <p class="muted">${t("Examples sold in Germany. Your shop may carry other brands. Photos © Open Food Facts contributors, CC BY-SA.", "Beispiele aus Deutschland. Dein Markt führt vielleicht andere Marken. Fotos © Open-Food-Facts-Mitwirkende, CC BY-SA.")}</p>`;
+    <p class="muted">${chain
+      ? t(`Recorded for ${chain} by volunteers. Photos © Open Food Facts, CC BY-SA.`, `Von Freiwilligen für ${chain} eingetragen. Fotos © Open Food Facts, CC BY-SA.`)
+      : t("Examples. Photos © Open Food Facts, CC BY-SA.", "Beispiele. Fotos © Open Food Facts, CC BY-SA.")}</p>`;
 }
 
 // A card to hold up to a member of staff: asking is exact in every shop.
@@ -303,8 +309,7 @@ function staffButton(product) {
   if (german) return "";
   const sentence = `Entschuldigung, wo finde ich ${product.de || product.en}?`;
   return `
-    <button class="btn btn-wide" data-action="show-staff" data-text="${esc(sentence)}">Show this to staff</button>
-    <p class="muted">Fills the screen with “${esc(sentence)}” (Excuse me, where can I find ${esc(product.en.toLowerCase())}?)</p>`;
+    <button class="btn btn-wide" data-action="show-staff" data-text="${esc(sentence)}">Show this to staff</button>`;
 }
 
 // "Am I in the right place?": the user taps the sign they are standing
@@ -460,7 +465,7 @@ const ICON_UPLOAD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16
 function photoLine(ui) {
   const photo = ui.photoFind;
   if (!photo) {
-    return canUsePhotos && !ui.query ? `<p class="muted">${t("Find a product from a photo of it or of its barcode: take one now or upload one from your phone. A barcode is read on your phone. A photo is sent to an AI service to be recognised and is not stored.", "Finde ein Produkt über ein Foto von ihm oder von seinem Barcode: Nimm eins auf oder lade eins von deinem Handy hoch. Ein Barcode wird auf deinem Handy gelesen. Ein Foto wird zum Erkennen an einen KI-Dienst gesendet und nicht gespeichert.")}</p>` : "";
+    return canUsePhotos && !ui.query ? `<p class="muted">${t("Photos go to an AI service to be recognised and are not stored.", "Fotos gehen zum Erkennen an einen KI-Dienst und werden nicht gespeichert.")}</p>` : "";
   }
   if (photo.loading) return `<p class="muted" role="status">${t("Looking at your photo…", "Sehe mir dein Foto an …")}</p>`;
   if (photo.error) return `<p class="notice" role="status">${esc(photo.error)}</p>`;
@@ -487,7 +492,7 @@ export function findResults(ui) {
     ${helped ? "" : `
       <div class="card">
         <h2>${t(`No match for “${esc(text)}”`, `Kein Treffer für „${esc(text)}“`)}</h2>
-        <p class="muted">${t("Check the spelling, or type the German word printed on the package.", "Prüf die Schreibweise oder tipp das Wort ein, das auf der Packung steht.")}</p>
+        <p class="muted">${t("Check the spelling, or try the German word.", "Prüf die Schreibweise oder probier das deutsche Wort.")}</p>
         <div class="actions">
           <button class="btn" data-action="add-text" data-text="${esc(text)}">${t("Add to my list anyway", "Trotzdem auf die Liste")}</button>
         </div>
@@ -514,13 +519,12 @@ function findStart(ui) {
     ${ui.canInstall ? `
       <div class="card">
         <h2>${t("Install ShelfScout", "ShelfScout installieren")}</h2>
-        <p class="muted">${t("It then opens like an app, straight from your home screen.", "Dann öffnet es sich wie eine App, direkt vom Startbildschirm.")}</p>
         <button class="btn btn-primary" data-action="install">${t("Install", "Installieren")}</button>
       </div>` : ""}
     ${state.stores.length ? "" : `
       <div class="card">
         <h2>${t("Which store are you in?", "In welchem Markt bist du?")}</h2>
-        <p class="muted">${t("Optional. Brand products and photos recorded for that chain then come first.", "Freiwillig. Markenprodukte und Fotos, die für diese Kette eingetragen sind, stehen dann oben.")}</p>
+        <p class="muted">${t("Optional. Your chain's products and offers then come first.", "Freiwillig. Produkte und Angebote deiner Kette stehen dann oben.")}</p>
         ${storePicker(ui)}
       </div>`}
     <a class="more" href="${lang}/">${t("All products on one page", "Alle Produkte auf einer Seite")} ›</a>
@@ -623,10 +627,7 @@ export function viewAreas() {
 
   return `
     <h1>${t("Store areas", "Bereiche im Markt")}</h1>
-    <p class="lead">${t(
-      "In the order you usually walk through a German supermarket, from the entrance to the checkout. Tap an area for its sign and what you find there.",
-      "In der Reihenfolge, in der du meist durch einen Supermarkt gehst, vom Eingang bis zur Kasse. Tipp auf einen Bereich für sein Schild und was es dort gibt."
-    )}</p>
+    <p class="lead">${t("From the entrance to the checkout, in the usual order.", "Vom Eingang bis zur Kasse, in der üblichen Reihenfolge.")}</p>
     ${SHOPS.length ? `
       <div class="card">
         <h2>${t("Shops with a map", "Märkte mit Karte")}</h2>
@@ -649,7 +650,6 @@ export function viewAreas() {
             </li>`).join("")}
         </ul>
       </section>`).join("")}
-    <p class="muted">${t("Every store is laid out a little differently, so take the order as a guide and follow the signs.", "Jeder Markt ist etwas anders aufgebaut. Nimm die Reihenfolge als Orientierung und achte auf die Schilder.")}</p>
     ${offersCard()}`;
 }
 
@@ -714,7 +714,6 @@ export function viewList() {
       <button class="btn btn-primary">${t("Add", "Hinzufügen")}</button>
     </form>
     ${state.list.length ? `
-      <p class="muted">${t("Grouped by store area, in the order you usually walk through a store.", "Nach Bereichen geordnet, in der Reihenfolge, in der du meist durch den Markt gehst.")}</p>
       ${ordered.map((group) => `
         <section class="group">
           <h2 class="row-sign" ${group.section ? `lang="de"` : ""}>${group.section ? esc(group.section.de) : t("Other items", "Sonstiges")}</h2>
@@ -724,7 +723,7 @@ export function viewList() {
     : `
       <div class="card">
         <h2>${t("Nothing on the list yet", "Noch nichts auf der Liste")}</h2>
-        <p class="muted">${t("Type an item above, or tap + next to any product. The list groups your items by store area.", "Tipp oben einen Artikel ein oder tipp bei einem Produkt auf +. Die Liste ordnet deine Artikel nach Bereichen.")}</p>
+        <p class="muted">${t("Type an item above, or tap + next to a product.", "Tipp oben einen Artikel ein oder tipp bei einem Produkt auf +.")}</p>
       </div>`}`;
 }
 
@@ -743,7 +742,7 @@ function storePicker(ui, withChains = true) {
       <button class="btn btn-primary" data-action="locate" ${ui.locating ? "disabled" : ""}>
         ${ui.locating ? t("Looking for shops near you…", "Suche Märkte in deiner Nähe …") : t("Use my current location", "Meinen Standort verwenden")}
       </button>
-      <p class="muted">${t("Sends your position once to OpenStreetMap to list the shops around you.", "Sendet deinen Standort einmal an OpenStreetMap, um die Märkte in der Nähe aufzulisten.")}</p>` : ""}
+      <p class="muted">${t("Your position goes once to OpenStreetMap.", "Dein Standort geht einmal an OpenStreetMap.")}</p>` : ""}
     ${ui.locateMessage ? `<p class="notice" role="status">${esc(ui.locateMessage)}</p>` : ""}
     ${nearby.length ? `
       <ul class="rows">
@@ -790,7 +789,7 @@ export function viewStores(ui) {
   return `
     ${backLink("#" + ui.lastTab)}
     <h1>${t("My stores", "Meine Märkte")}</h1>
-    <p class="lead">${t("Tell the app where you shop. Brand products and photos recorded for that chain then come first.", "Sag der App, wo du einkaufst. Markenprodukte und Fotos, die für diese Kette eingetragen sind, stehen dann oben.")}</p>
+    <p class="lead">${t("Your chain's products, photos and offers then come first.", "Produkte, Fotos und Angebote deiner Kette stehen dann oben.")}</p>
     ${state.stores.length ? `
       <ul class="stores">${state.stores.map(storeCard).join("")}</ul>
       ${active ? `<button class="btn" data-action="select-store" data-id="">${t("I am in a different store", "Ich bin in einem anderen Markt")}</button>` : ""}` : ""}
@@ -805,7 +804,7 @@ export function viewStores(ui) {
         <button class="btn btn-primary">${t("Add store", "Markt hinzufügen")}</button>
       </form>
     </div>
-    <p class="muted">${t("The app does not know what a single store has in stock; no chain publishes that. “Seen at …” on a product means a volunteer recorded it for that chain in the open database Open Food Facts.", "Die App weiß nicht, was ein einzelner Markt vorrätig hat; das veröffentlicht keine Kette. „Bei … gesehen“ an einem Produkt heißt: Freiwillige haben es in der offenen Datenbank Open Food Facts für diese Kette eingetragen.")}</p>
+    <p class="muted">${t("The app cannot know what a single store has in stock. “Seen at …” means recorded for the chain by volunteers.", "Die App kann nicht wissen, was ein einzelner Markt vorrätig hat. „Bei … gesehen“ heißt: von Freiwilligen für die Kette eingetragen.")}</p>
     ${aboutLink}`;
 }
 

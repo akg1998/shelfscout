@@ -241,8 +241,12 @@ async function selectStoreByPosition() {
 
 // ---- Help at the shelf -----------------------------------------------------------
 
-// Fetch example photos of a product and show them (see online.js).
-async function loadPhotos(product) {
+// Fetch photos of a product and show them (see online.js). With a store
+// selected they are the photos of its chain only, unless the user asked for
+// other shops.
+async function loadPhotos(product, otherShops = false) {
+  const active = store.activeStore();
+  const chain = !otherShops && active && active.chain !== "Other" ? active.chain : "";
   if (!navigator.onLine) {
     ui.photos = { id: product.id, error: t("You are offline. Photos need a connection.", "Du bist offline. Fotos brauchen eine Verbindung."), items: [] };
     return render();
@@ -251,7 +255,7 @@ async function loadPhotos(product) {
   render();
   let result;
   try {
-    result = { id: product.id, items: await fetchPhotos(product.de || product.en, store.activeStore()?.chain) };
+    result = { id: product.id, chain, items: await fetchPhotos(product.de || product.en, chain) };
   } catch {
     result = { id: product.id, error: t("The photos did not load. Try again in a moment.", "Die Fotos ließen sich nicht laden. Versuch es gleich noch einmal."), items: [] };
   }
@@ -515,6 +519,10 @@ const actions = {
     store.setPhotos(true); // from now on photos load by themselves
     count("use", "photos");
     loadPhotos(product);
+  },
+  "show-other-photos"({ id }) {
+    const product = catalog.productById(id);
+    if (product) loadPhotos(product, true);
   },
   "photos-off"() {
     store.setPhotos(false);

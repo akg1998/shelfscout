@@ -228,8 +228,9 @@ h2 { font: 600 17px/1.3 var(--font-body); }
   background: var(--shelf); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .tip { border-left: 5px solid var(--tag); }
-/* The usual place of an area: a hint, not a promise. */
-.hint { border-style: dashed; border-color: var(--muted); }
+/* The usual place of an area, as one line under the sign: a hint, not a promise. */
+.where { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border-left: 5px solid var(--muted); }
+.where strong { font-size: 19px; }
 .warn { background: var(--warn-bg); border-color: var(--warn); }
 .warn .eyebrow { color: var(--warn); }
 .ask-de { font: 600 22px/1.2 var(--font-body); overflow-wrap: anywhere; }
@@ -274,7 +275,6 @@ button.row-main { border: 0; background: none; text-align: left; width: 100%; }
 .pill-own { background: var(--own-bg); color: var(--own); }
 /* "Seen at Edeka": recorded for the user's chain. */
 .pill-seen { border: 1.5px solid var(--sign); color: var(--ink); padding: 1px 7px; }
-.photo .pill-seen { align-self: flex-start; margin-top: 2px; }
 .stores { display: flex; flex-direction: column; gap: 14px; }
 .store.is-active { border-color: var(--own); border-width: 2px; }
 
