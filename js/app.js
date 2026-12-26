@@ -5,10 +5,12 @@ import * as catalog from "./catalog.js";
 import * as views from "./views.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
 import { searchOnline } from "./online.js";
+import * as shared from "./shared.js";
 
 const view = document.getElementById("view");
 const overlay = document.getElementById("overlay");
 const toastBox = document.getElementById("toast");
+const intro = document.getElementById("intro");
 
 // Screen state that is not worth saving.
 const ui = {
@@ -127,6 +129,55 @@ function storeAdded(newStore) {
   ui.locateMessage = "";
   toast(`You are shopping at ${store.storeLabel(newStore)}`);
   render();
+  fetchShared();
+}
+
+// ---- Shared aisles ------------------------------------------------------------
+
+// Tell other shoppers of the current store about an aisle (see shared.js).
+// item is "p:<product id>" or "s:<section id>".
+function share(item, aisle) {
+  shared.shareAisle(store.activeStore(), item, aisle);
+}
+
+// Get what other shoppers reported for the current store, then re-draw.
+async function fetchShared() {
+  if (await shared.loadShared(store.activeStore())) refresh();
+}
+
+// ---- Tutorial -----------------------------------------------------------------
+
+function openIntro() {
+  intro.firstElementChild.innerHTML = views.viewIntro();
+  intro.hidden = false;
+  introTrack().addEventListener("scroll", updateIntro);
+  updateIntro();
+  document.getElementById("intro-next").focus();
+}
+
+function closeIntro() {
+  intro.hidden = true;
+  store.markIntroSeen();
+}
+
+const introTrack = () => intro.querySelector(".intro-track");
+const introStep = () => Math.round(introTrack().scrollLeft / introTrack().clientWidth);
+
+// Dots and button text follow the card that is in view.
+function updateIntro() {
+  const dots = intro.querySelectorAll(".dot");
+  const step = introStep();
+  dots.forEach((dot, i) => dot.classList.toggle("is-on", i === step));
+  document.getElementById("intro-next").textContent = step === dots.length - 1 ? "Start shopping" : "Next";
+}
+
+// Slide one card forward (+1) or back (-1). Past the last card it closes.
+function moveIntro(direction) {
+  const track = introTrack();
+  const next = introStep() + direction;
+  if (next >= track.children.length) return closeIntro();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  track.scrollTo({ left: Math.max(0, next) * track.clientWidth, behavior: calm ? "auto" : "smooth" });
 }
 
 // Ask the phone for its position, then look up the shops around it.
@@ -267,6 +318,36 @@ const actions = {
   "select-store"({ id }) {
     store.selectStore(id);
     render();
+    fetchShared();
+  },
+  "toggle-share"() {
+    shared.setSharing(!store.state.share);
+    toast(store.state.share ? "Sharing is on" : "Sharing is off");
+    render();
+    fetchShared();
+  },
+
+  // Tutorial
+  "intro-open": openIntro,
+  "intro-close": closeIntro,
+  "intro-next": () => moveIntro(1),
+
+  // An aisle reported by other shoppers: "Correct" saves it as yours and adds your vote.
+  "agree-shared"({ item, aisle }) {
+    const id = item.slice(2);
+    if (item.startsWith("p:")) store.setSpot(id, aisle, "");
+    else store.setSectionAisle(id, aisle);
+    share(item, aisle);
+    toast("Thanks, confirmed");
+    render();
+  },
+  // "Wrong": votes against it and hides it on this phone.
+  "disagree-shared"({ item }) {
+    share(item, "");
+    store.forgetShared(store.activeStore(), item);
+    ui.open.add("spot-panel");
+    toast("Thanks. Save the right aisle when you find it.");
+    render();
   },
   "delete-store"({ id }) {
     // First tap asks, second tap deletes.
@@ -284,20 +365,28 @@ const actions = {
   "pick-aisle"({ id, aisle }) {
     const note = store.activeStore()?.spots[id]?.note || "";
     store.setSpot(id, aisle, note);
+    share("p:" + id, aisle);
     aisleSaved(aisle);
   },
   "pick-section-aisle"({ id, aisle }) {
     store.setSectionAisle(id, aisle);
+    share("s:" + id, aisle);
     aisleSaved(aisle);
   },
   "confirm-spot"({ id }) {
     const product = catalog.productById(id);
-    if (product) store.confirmSpot(product);
+    if (!product) return;
+    store.confirmSpot(product);
+    // Sending the same aisle again renews its date for other shoppers too.
+    const active = store.activeStore();
+    if (active.spots[id]?.aisle) share("p:" + id, active.spots[id].aisle);
+    else if (active.aisles[product.sec]) share("s:" + product.sec, active.aisles[product.sec]);
     toast("Thanks, marked as checked today");
     render();
   },
   // The product is no longer where it was saved.
   "spot-gone"({ id }) {
+    share("p:" + id, ""); // tells other shoppers it is no longer there
     if (store.activeStore()?.spots[id]) {
       store.setSpot(id, "", "");
       toast("Old aisle removed");
@@ -316,6 +405,7 @@ const actions = {
   },
   "clear-spot"({ id }) {
     store.setSpot(id, "", "");
+    share("p:" + id, null); // takes the report back
     ui.open.delete("spot-panel");
     toast("Aisle forgotten");
     render();
@@ -342,6 +432,11 @@ document.addEventListener("click", (event) => {
 
 // Map zones are drawn shapes, not real buttons: make Enter and Space work.
 document.addEventListener("keydown", (event) => {
+  if (!intro.hidden) {
+    if (event.key === "ArrowRight") moveIntro(1);
+    if (event.key === "ArrowLeft") moveIntro(-1);
+    if (event.key === "Escape") closeIntro();
+  }
   if (event.key === "Escape") overlay.hidden = true;
   const zone = event.target.closest?.("[role='button'][data-action]");
   if (zone && (event.key === "Enter" || event.key === " ")) {
@@ -377,10 +472,13 @@ const forms = {
   },
   spot({ id }) {
     store.setSpot(id, value("spot-aisle"), value("spot-note"));
+    // Only the aisle is shared, never the note. An emptied aisle is taken back.
+    share("p:" + id, value("spot-aisle").trim() || null);
     aisleSaved(value("spot-aisle"));
   },
   aisle({ id }) {
     store.setSectionAisle(id, value("aisle-input"));
+    share("s:" + id, value("aisle-input").trim() || null);
     aisleSaved(value("aisle-input"));
   },
   "store-add"() {
@@ -422,7 +520,9 @@ document.addEventListener("input", (event) => {
 
 window.addEventListener("hashchange", onNavigate);
 onNavigate();
-selectStoreByPosition();
+if (!store.state.seenIntro) openIntro();
+selectStoreByPosition().then(fetchShared);
+shared.sendOutbox();
 
 // Offline support. Only works on https or localhost; anywhere else the app
 // simply runs without it.

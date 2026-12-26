@@ -5,10 +5,11 @@
 // fold-out panels, so there is little to read while standing in an aisle.
 
 import { CHAINS, TRICKY_IDS, ZONES, IMPRINT, OFFERS } from "./data.js";
-import { state, activeStore, knownSpot, isOnList, storeLabel } from "./store.js";
+import { state, activeStore, knownSpot, sharedSpot, isOnList, storeLabel } from "./store.js";
 import { sections, sectionById, sectionOf, productById, productsIn, search } from "./catalog.js";
 import { storeMap } from "./map.js";
 import { canLocate } from "./locate.js";
+import { SHARED_API, sharingOn } from "./shared.js";
 
 // Make user-typed text safe to place inside HTML.
 export const esc = (text) =>
@@ -22,6 +23,30 @@ const DAY = 24 * 60 * 60 * 1000;
 const dateText = (time) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 // ---- Shared pieces ----------------------------------------------------------
+
+// An aisle reported by other shoppers of this store, with how sure it is.
+function sharedCard(spot, store) {
+  const trust = spot.votes >= 2 ? `Confirmed by ${spot.votes} shoppers` : "Reported by 1 shopper, not confirmed yet";
+  return `
+    <div class="card shared">
+      <p class="eyebrow">From other shoppers · ${esc(storeLabel(store))}</p>
+      <p class="own-aisle">Aisle ${esc(spot.aisle)}</p>
+      <p class="muted">${trust} · checked ${dateText(spot.at)}</p>
+      <div class="actions">
+        <button class="btn btn-primary" data-action="agree-shared" data-item="${spot.item}" data-aisle="${esc(spot.aisle)}">Correct</button>
+        <button class="btn btn-quiet" data-action="disagree-shared" data-item="${spot.item}">Wrong</button>
+      </div>
+    </div>`;
+}
+
+// One line under the aisle buttons: who will see what is saved here.
+function shareNote(store) {
+  if (!SHARED_API) return "";
+  if (!state.share) return `<p class="muted">Stays on this phone. Sharing is switched off.</p>`;
+  return store.osm
+    ? `<p class="muted">Other shoppers of this store will see the aisle. No name, no note is shared.</p>`
+    : `<p class="muted">Stays on this phone: this store was added without location.</p>`;
+}
 
 // Link to the chain's own page for this week's offers, which change weekly.
 function offersLink(store) {
@@ -145,7 +170,7 @@ function productRow(product) {
   const on = isOnList(product.id);
   const where = product.notSold
     ? `<span class="pill pill-warn">Not in supermarkets</span>`
-    : `${spot ? `<span class="pill pill-own">${spotLabel(spot)}</span>` : ""}<span class="row-sec" lang="de">${esc(section.de)}</span>`;
+    : `${spot ? `<span class="pill ${spot.shared ? "pill-shared" : "pill-own"}">${spotLabel(spot)}</span>` : ""}<span class="row-sec" lang="de">${esc(section.de)}</span>`;
   return `
     <li class="row">
       <a class="row-main" href="#p-${product.id}">
@@ -257,7 +282,7 @@ export function viewProduct(product, ui) {
   // Shelves get rearranged, so a saved aisle shows its date and can be
   // confirmed or dropped. After three months the app asks to check it.
   const isOld = spot?.at && Date.now() - spot.at > 90 * DAY;
-  const ownCard = spot ? `
+  const ownCard = !spot ? "" : spot.shared ? sharedCard(spot, store) : `
     <div class="card own">
       <p class="eyebrow">${spot.exact ? "Your saved spot" : "Your aisle for this area"} · ${esc(storeLabel(store))}</p>
       <p class="own-aisle">${spotLabel(spot)}</p>
@@ -267,7 +292,7 @@ export function viewProduct(product, ui) {
         ${isOld ? `<button class="btn" data-action="confirm-spot" data-id="${product.id}">Still right</button>` : ""}
         <button class="btn btn-quiet" data-action="spot-gone" data-id="${product.id}">Not here any more</button>
       </div>
-    </div>` : "";
+    </div>`;
 
   // Lets the user fix a product that sits in another area in their store.
   const reportMail = IMPRINT.email
@@ -289,6 +314,7 @@ export function viewProduct(product, ui) {
   const saveBody = store ? `
     <p class="muted">Which aisle in ${esc(storeLabel(store))}?</p>
     ${aisleButtons("pick-aisle", product.id, own?.aisle)}
+    ${shareNote(store)}
     <form data-form="spot" data-id="${product.id}">
       <label for="spot-aisle">Other aisle</label>
       <input id="spot-aisle" value="${esc(own?.aisle)}" placeholder="e.g. 14 or B" maxlength="12" autocomplete="off">
@@ -366,6 +392,7 @@ export function viewSection(section, ui) {
   if (!section) return viewMissing(backHref);
   const store = activeStore();
   const aisle = store?.aisles[section.id];
+  const shared = aisle ? null : sharedSpot(store, "s:" + section.id);
 
   return `
     <a class="back" href="${backHref}">‹ Back</a>
@@ -375,6 +402,7 @@ export function viewSection(section, ui) {
         <p class="eyebrow">Your aisle · ${esc(storeLabel(store))}</p>
         <p class="own-aisle">Aisle ${esc(aisle)}</p>
       </div>` : ""}
+    ${shared ? sharedCard(shared, store) : ""}
     ${signBoard(section)}
     ${mapCard(section)}
     <div class="card tip"><p>${esc(section.tip)}</p></div>
@@ -382,6 +410,7 @@ export function viewSection(section, ui) {
     ${store ? panel(ui, "spot-panel", aisle ? "Change the aisle of this area" : "Save the aisle of this area", `
       <p class="muted">Which aisle in ${esc(storeLabel(store))}? Every product here will then show it.</p>
       ${aisleButtons("pick-section-aisle", section.id, aisle)}
+      ${shareNote(store)}
       <form class="inline" data-form="aisle" data-id="${section.id}">
         <label class="visually-hidden" for="aisle-input">Other aisle</label>
         <input id="aisle-input" value="${esc(aisle)}" placeholder="Other, e.g. 14 or B" maxlength="12" autocomplete="off">
@@ -452,11 +481,12 @@ export function viewStores(ui) {
 
   const storeCard = (store) => {
     const saved = Object.keys(store.aisles).length + Object.keys(store.spots).length;
+    const fromOthers = sharingOn() ? Object.keys(store.shared?.items || {}).length : 0;
     const isActive = active?.id === store.id;
     return `
       <li class="card store ${isActive ? "is-active" : ""}">
         <h2>${esc(storeLabel(store))}</h2>
-        <p class="muted">${saved} saved ${saved === 1 ? "aisle" : "aisles"}</p>
+        <p class="muted">${saved} saved by you${fromOthers ? ` · ${fromOthers} from other shoppers` : ""}</p>
         ${offersLink(store)}
         <div class="actions">
           ${isActive
@@ -476,6 +506,12 @@ export function viewStores(ui) {
     ${state.stores.length ? `
       <ul class="stores">${state.stores.map(storeCard).join("")}</ul>
       ${active ? `<button class="btn" data-action="select-store" data-id="">I am in a different store</button>` : ""}` : ""}
+    ${SHARED_API ? `
+      <label class="card check-card">
+        <input type="checkbox" data-action="toggle-share" ${state.share ? "checked" : ""}>
+        <span><strong>Share the aisles I save</strong>
+        <span class="muted">Other shoppers of the same store see them. No name, no account. Works for stores added with your location.</span></span>
+      </label>` : ""}
     <div class="card">
       <h2>Add a store</h2>
       ${storePicker(ui, false)}
@@ -508,12 +544,88 @@ export function viewAbout(ui) {
       <h2>Privacy</h2>
       <p>No account, no tracking, no adverts. Your stores, saved aisles and shopping list stay on this device.</p>
       <p>Your position is read only when you tap “Use my current location”. It is sent once to the OpenStreetMap Overpass service (overpass-api.de) to list nearby shops, and is saved with the store on this device.</p>
+      ${SHARED_API ? `<p>If “Share the aisles I save” is on, an aisle you save in a store added by location is sent to the ShelfScout sharing service together with the shop’s OpenStreetMap number and a random id that is different for every store. No name, no note and no position is sent. You can switch it off under My stores.</p>` : ""}
       <p>When you tap “Search brand products online”, the words you typed are sent to Open Food Facts (openfoodfacts.org).</p>
       <p>Store data © OpenStreetMap contributors. Product data © Open Food Facts contributors.</p>
     </div>
+    <button class="btn" data-action="intro-open">Show the tutorial again</button>
     ${imprint.length ? `
       <div class="card">
         <h2>Imprint (Impressum)</h2>
         ${imprint.map((line) => `<p>${esc(line)}</p>`).join("")}
       </div>` : ""}`;
+}
+
+// ---- Tutorial ---------------------------------------------------------------
+// Shown once on the first visit: four cards to swipe through. The pictures
+// are built from the app's own pieces, so they always look like the real thing.
+
+export function viewIntro() {
+  const cards = [
+    {
+      title: "Type what you need",
+      text: "English or German, typos are fine. Try pizza, Hefe or bin bags.",
+      art: `
+        <div class="sign">
+          <strong class="sign-main" lang="de">Wo finde ich …?</strong>
+          <span class="fake-input">pizza<span class="caret"></span></span>
+        </div>`,
+    },
+    {
+      title: "Look up for the sign",
+      text: "You get the German sign above the aisle and a map with the way from the entrance.",
+      art: `
+        <div class="sign" lang="de">
+          <strong class="sign-main">Tiefkühlkost</strong>
+          <span class="sign-also">TK · Pizza · Eis</span>
+        </div>
+        ${storeMap("frozen")}`,
+    },
+    {
+      title: "Found it? Tap the aisle",
+      text: sharingOn()
+        ? "One tap saves the aisle number. Next time it shows first, and other shoppers of that store see it too."
+        : "One tap saves the aisle number. Next time the app shows it first.",
+      art: `
+        <div class="card own">
+          <p class="eyebrow">Your saved spot</p>
+          <p class="own-aisle">Aisle 4</p>
+        </div>
+        <div class="chips">
+          ${[1, 2, 3, 4, 5, 6].map((n) => `<span class="chip num ${n === 4 ? "is-on" : ""}">${n}</span>`).join("")}
+        </div>`,
+    },
+    {
+      title: "Shop in walking order",
+      text: "Your list sorts itself from the entrance to the checkout, so you walk through the store once.",
+      art: `
+        <ul class="rows">
+          ${[["Obst & Gemüse", "Apples", true], ["Molkereiprodukte", "Milk", false], ["Tiefkühlkost", "Frozen pizza", false]].map(([area, item, done]) => `
+            <li class="row ${done ? "is-done" : ""}">
+              <span class="check">
+                <span class="fake-box ${done ? "is-on" : ""}"></span>
+                <span class="row-text"><span class="row-name">${item}</span><span class="row-sub" lang="de">${area}</span></span>
+              </span>
+            </li>`).join("")}
+        </ul>`,
+    },
+  ];
+
+  return `
+    <div class="intro-top">
+      <span class="eyebrow">How it works</span>
+      <button class="btn btn-quiet" data-action="intro-close">Skip</button>
+    </div>
+    <div class="intro-track" tabindex="0" aria-label="Tutorial, ${cards.length} steps. Swipe or use the Next button.">
+      ${cards.map((card, i) => `
+        <section class="intro-card" aria-label="Step ${i + 1} of ${cards.length}">
+          <div class="intro-art" aria-hidden="true">${card.art}</div>
+          <h1>${card.title}</h1>
+          <p class="lead">${card.text}</p>
+        </section>`).join("")}
+    </div>
+    <div class="intro-bottom">
+      <div class="dots" aria-hidden="true">${cards.map(() => `<span class="dot"></span>`).join("")}</div>
+      <button class="btn btn-primary btn-wide" id="intro-next" data-action="intro-next">Next</button>
+    </div>`;
 }

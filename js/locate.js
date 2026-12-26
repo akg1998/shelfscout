@@ -40,7 +40,7 @@ function chainName(tags) {
   return CHAINS.find((chain) => chain !== "Other" && plain.includes(normalize(chain))) || raw;
 }
 
-// Supermarkets near `here`, closest first: [{ chain, name, lat, lon, distance }]
+// Supermarkets near `here`, closest first: [{ chain, name, osm, lat, lon, distance }]
 export async function nearbyStores(here) {
   const point = `${here.lat.toFixed(5)},${here.lon.toFixed(5)}`;
   const query = `[out:json][timeout:10];nwr(around:${SEARCH_RADIUS},${point})[shop=supermarket];out center tags 30;`;
@@ -62,6 +62,7 @@ export async function nearbyStores(here) {
       return {
         chain: chainName(tags),
         name: street || tags["addr:postcode"] || "",
+        osm: `osm:${element.type}/${element.id}`, // lets shoppers of the same shop share aisles
         lat,
         lon,
         distance: Math.round(distance(here, { lat, lon })),

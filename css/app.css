@@ -376,3 +376,46 @@ input:not([type="checkbox"]):not([type="search"]), select {
 .overlay[hidden] { display: none; }
 .overlay p { font: 700 clamp(38px, 11vw, 72px)/1.05 var(--font-sign); overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
 .overlay .btn { border-color: var(--sign-ink); color: var(--sign-ink); }
+
+/* ---- Aisles from other shoppers ------------------------------------------ */
+
+.shared { border-color: var(--sign); border-width: 2px; }
+.shared .own-aisle { color: var(--ink); }
+.pill-shared { border: 1.5px solid var(--sign); color: var(--ink); padding: 1px 7px; }
+.check-card { flex-direction: row; align-items: flex-start; gap: 12px; cursor: pointer; font-weight: 400; }
+.check-card input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--own); }
+.check-card > span { display: flex; flex-direction: column; gap: 4px; font-size: 17px; }
+
+/* ---- First-visit tutorial ------------------------------------------------- */
+
+.intro { position: fixed; inset: 0; z-index: 8; display: flex; justify-content: center; background: var(--floor); }
+.intro[hidden] { display: none; }
+.intro-inner { width: 100%; max-width: 520px; height: 100%; display: flex; flex-direction: column; }
+.intro-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 20px; }
+.intro-top .btn { align-self: center; }
+
+/* The cards sit side by side; the browser snaps to one card per swipe. */
+.intro-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.intro-track::-webkit-scrollbar { display: none; }
+.intro-card {
+  flex: 0 0 100%; min-width: 0; scroll-snap-align: start; overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 12px 24px;
+}
+.intro-art { display: flex; flex-direction: column; gap: 14px; margin-bottom: 12px; pointer-events: none; }
+.intro-art .map { max-height: 34vh; }
+.intro-bottom { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 20px 22px; }
+
+.dots { display: flex; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width 0.2s, background 0.2s; }
+.dot.is-on { width: 24px; background: var(--ink); }
+
+/* Stand-ins for a text box and a tick box inside the tutorial pictures. */
+.fake-input {
+  display: flex; align-items: center; height: 50px; margin-top: 8px; padding: 0 14px; border-radius: 6px;
+  background: #ffffff; color: #15233b; font: 500 19px var(--font-body);
+}
+.caret { width: 2px; height: 22px; margin-left: 2px; background: #15233b; animation: blink 1s steps(1) infinite; }
+.fake-box { flex: none; width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 4px; }
+.fake-box.is-on { background: var(--own); border-color: var(--own); }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } .dot { transition: none; } }

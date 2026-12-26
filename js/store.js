@@ -4,13 +4,19 @@
 const KEY = "shelfscout.v1";
 
 const EMPTY = {
-  stores: [],          // [{ id, chain, name, lat, lon, aisles: {sectionId: "7"}, aisleAt: {sectionId: time},
-                       //    spots: {productId: {aisle, note, at: time}} }]
+  stores: [],          // [{ id, chain, name, lat, lon, osm, aisles: {sectionId: "7"}, aisleAt: {sectionId: time},
+                       //    spots: {productId: {aisle, note, at: time}},
+                       //    shared: { items: {"p:eggs": {aisle, votes, at}}, loadedAt } }]
+                       //    osm = OpenStreetMap id of the shop; only such stores can share aisles
   activeStoreId: null, // the store you are shopping in right now
   list: [],            // [{ id, productId, sec, text, done }]  (sec = area of an online product)
   custom: [],          // products the user added: [{ id, en, de, sec, aka }]
   moved: {},           // corrections: { productId: sectionId } "in my store this is in another area"
   recent: [],          // last opened product ids
+  seenIntro: false,    // the first-visit tutorial was shown
+  share: true,         // share saved aisles with other shoppers (see shared.js)
+  deviceSecret: "",    // random secret behind the anonymous voting ids
+  outbox: [],          // aisle reports waiting for a connection
 };
 
 function load() {
@@ -45,6 +51,7 @@ export function activeStore() {
 export function addStore(chain, name, position) {
   const store = { id: newId(), chain, name: name.trim(), aisles: {}, spots: {} };
   if (position) Object.assign(store, { lat: position.lat, lon: position.lon });
+  if (position?.osm) store.osm = position.osm;
   state.stores.push(store);
   state.activeStoreId = store.id;
   save();
@@ -98,7 +105,25 @@ export function knownSpot(product) {
   const spot = store.spots[product.id];
   if (spot) return { ...spot, exact: true };
   const aisle = store.aisles[product.sec];
-  return aisle ? { aisle, note: "", exact: false, at: store.aisleAt?.[product.sec] } : null;
+  if (aisle) return { aisle, note: "", exact: false, at: store.aisleAt?.[product.sec] };
+  return sharedSpot(store, "p:" + product.id) || sharedSpot(store, "s:" + product.sec);
+}
+
+// What other shoppers reported for a product ("p:eggs") or area ("s:dairy").
+export function sharedSpot(store, item) {
+  if (!state.share) return null;
+  const hit = store?.shared?.items?.[item];
+  return hit ? { ...hit, note: "", shared: true, item } : null;
+}
+
+export function forgetShared(store, item) {
+  if (store?.shared?.items) delete store.shared.items[item];
+  save();
+}
+
+export function markIntroSeen() {
+  state.seenIntro = true;
+  save();
 }
 
 // "Still right": the saved place was checked again today.
