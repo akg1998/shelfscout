@@ -1,0 +1,447 @@
+// Screens. Every function here returns HTML text; app.js puts it on the page
+// and handles the taps (buttons carry a data-action, forms a data-form).
+//
+// Each screen answers one question first and tucks the extras into
+// fold-out panels, so there is little to read while standing in an aisle.
+
+import { CHAINS, TRICKY_IDS, ZONES, IMPRINT } from "./data.js";
+import { state, activeStore, knownSpot, isOnList, storeLabel } from "./store.js";
+import { sections, sectionOf, productById, productsIn, search } from "./catalog.js";
+import { storeMap } from "./map.js";
+import { canLocate } from "./locate.js";
+
+// Make user-typed text safe to place inside HTML.
+export const esc = (text) =>
+  String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const canSpeak = "speechSynthesis" in window;
+const spotLabel = (spot) => (spot.aisle ? `Aisle ${esc(spot.aisle)}` : "Saved spot");
+const chip = (product) => `<a class="chip" href="#p-${product.id}">${esc(product.en)}</a>`;
+
+// ---- Shared pieces ----------------------------------------------------------
+
+// The overhead aisle sign: the one thing to look for in the store.
+function signBoard(section) {
+  return `
+    <p class="eyebrow">Look up for this sign</p>
+    <div class="sign" lang="de">
+      <strong class="sign-main">${esc(section.de)}</strong>
+      <span class="sign-also">${section.signs.map(esc).join(" · ")}</span>
+    </div>`;
+}
+
+// The floor plan with this area highlighted.
+function mapCard(section) {
+  return `
+    <div class="map-card">
+      ${storeMap(section.zoneId)}
+      <p><strong>${esc(section.zone)}</strong> <span class="muted">Typical layout; your store may differ.</span></p>
+    </div>`;
+}
+
+// A fold-out panel. It stays open across re-draws while its id is in ui.open.
+function panel(ui, id, title, body) {
+  return `
+    <details class="card" id="${id}" ${ui.open.has(id) ? "open" : ""}>
+      <summary>${title}</summary>
+      ${body}
+    </details>`;
+}
+
+// A ready-made German sentence to show or play to a member of staff.
+function askBody(name, englishName = name) {
+  const sentence = `Entschuldigung, wo finde ich ${name}?`;
+  return `
+    <p class="ask-de" lang="de">${esc(sentence)}</p>
+    <p class="muted">Excuse me, where can I find ${esc(englishName.toLowerCase())}?</p>
+    <div class="actions">
+      <button class="btn" data-action="show-big" data-text="${esc(sentence)}">Show it large</button>
+      ${canSpeak ? `<button class="btn" data-action="speak" data-text="${esc(sentence)}">Hear it</button>` : ""}
+    </div>`;
+}
+
+// Number buttons 1 to 12 for saving an aisle with one tap.
+function aisleButtons(action, id, current) {
+  const numbers = Array.from({ length: 12 }, (_, i) => String(i + 1));
+  return `
+    <div class="chips">
+      ${numbers.map((n) => `
+        <button type="button" class="chip num ${n === current ? "is-on" : ""}" data-action="${action}"
+          data-id="${id}" data-aisle="${n}" aria-pressed="${n === current}">${n}</button>`).join("")}
+    </div>`;
+}
+
+// Ways to tell the app which store you are in: by location or by chain.
+function storePicker(ui, withChains = true) {
+  const nearby = ui.nearby || [];
+  return `
+    ${canLocate ? `
+      <button class="btn btn-primary" data-action="locate" ${ui.locating ? "disabled" : ""}>
+        ${ui.locating ? "Looking for shops near you…" : "Use my current location"}
+      </button>
+      <p class="muted">Sends your position once to OpenStreetMap to list the shops around you.</p>` : ""}
+    ${ui.locateMessage ? `<p class="notice" role="status">${esc(ui.locateMessage)}</p>` : ""}
+    ${nearby.length ? `
+      <ul class="rows">
+        ${nearby.map((shop, i) => `
+          <li class="row">
+            <button class="row-main" data-action="add-nearby" data-index="${i}">
+              <span class="row-text">
+                <span class="row-name">${esc(shop.chain)}</span>
+                <span class="row-sub">${shop.name ? `${esc(shop.name)} · ` : ""}${shop.distance} m away</span>
+              </span>
+              <span class="row-arrow" aria-hidden="true">›</span>
+            </button>
+          </li>`).join("")}
+      </ul>` : ""}
+    ${withChains ? `
+      <p class="muted">${canLocate ? "Or pick the chain:" : "Pick the chain:"}</p>
+      <div class="chips">
+        ${CHAINS.slice(0, 8).map((chain) => `<button class="chip" data-action="quick-store" data-chain="${esc(chain)}">${esc(chain)}</button>`).join("")}
+      </div>` : ""}`;
+}
+
+// One product line in a list.
+function productRow(product) {
+  const section = sectionOf(product);
+  const spot = knownSpot(product);
+  const on = isOnList(product.id);
+  const where = product.notSold
+    ? `<span class="pill pill-warn">Not in supermarkets</span>`
+    : `${spot ? `<span class="pill pill-own">${spotLabel(spot)}</span>` : ""}<span class="row-sec" lang="de">${esc(section.de)}</span>`;
+  return `
+    <li class="row">
+      <a class="row-main" href="#p-${product.id}">
+        <span class="row-text">
+          <span class="row-name">${esc(product.en)}</span>
+          <span class="row-sub" lang="de">${esc(product.de || "Your own product")}</span>
+          <span class="row-where">${where}</span>
+        </span>
+      </a>
+      <button class="add ${on ? "is-on" : ""}" data-action="toggle-list" data-id="${product.id}"
+        aria-pressed="${on}" aria-label="${on ? "Remove from" : "Add to"} shopping list: ${esc(product.en)}">${on ? "✓" : "+"}</button>
+    </li>`;
+}
+
+const productList = (products) => `<ul class="rows">${products.map(productRow).join("")}</ul>`;
+
+// ---- Find -------------------------------------------------------------------
+
+export function viewFind(ui) {
+  return `
+    <div class="sign sign-hero">
+      <label class="sign-main" for="q" lang="de">Wo finde ich …?</label>
+      <span class="sign-also">Where do I find …?</span>
+      <form class="search" role="search" data-form="search">
+        <input id="q" type="search" value="${esc(ui.query)}" placeholder="pizza, Hefe, bin bags"
+          autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button type="button" class="search-clear" data-action="clear-search" aria-label="Clear search">×</button>
+      </form>
+    </div>
+    <div id="results">${findResults(ui)}</div>`;
+}
+
+// The part below the search box. Re-drawn on every keystroke.
+export function findResults(ui) {
+  const text = ui.query.trim();
+  if (!text) return findStart(ui);
+
+  const hits = search(text);
+  if (hits.length) return productList(hits);
+
+  return `
+    <div class="card">
+      <h2>No match for “${esc(text)}”</h2>
+      <p class="muted">Check the spelling, or type the German word printed on the package.</p>
+      <div class="actions">
+        <button class="btn" data-action="add-text" data-text="${esc(text)}">Add to my list anyway</button>
+      </div>
+    </div>
+    ${panel(ui, "ask-panel", "Ask staff in German", askBody(text))}
+    ${panel(ui, "custom-panel", "Found it in the store? Save it", `
+      <form data-form="custom">
+        <label for="custom-sec">Which area was “${esc(text)}” in?</label>
+        <select id="custom-sec">
+          ${sections.map((s) => `<option value="${s.id}">${esc(s.en)} (${esc(s.de)})</option>`).join("")}
+        </select>
+        <button class="btn btn-primary">Save as my product</button>
+      </form>`)}`;
+}
+
+function findStart(ui) {
+  const recent = state.recent.map(productById).filter(Boolean).slice(0, 4);
+  const tricky = TRICKY_IDS.map(productById).filter(Boolean);
+  return `
+    ${recent.length ? `<h2>Looked up recently</h2><div class="chips">${recent.map(chip).join("")}</div>` : ""}
+    <h2>Often hard to find</h2>
+    <div class="chips">${tricky.map(chip).join("")}</div>
+    ${state.stores.length ? "" : `
+      <div class="card">
+        <h2>Which store are you in?</h2>
+        <p class="muted">Optional. Then you can save aisles for this store.</p>
+        ${storePicker(ui)}
+      </div>`}`;
+}
+
+// ---- Product ----------------------------------------------------------------
+
+export function viewProduct(product, ui) {
+  const backHref = "#" + ui.lastTab;
+  if (!product) return viewMissing(backHref);
+
+  const section = sectionOf(product);
+  const store = activeStore();
+  const spot = knownSpot(product);
+  const own = store?.spots[product.id];
+  const on = isOnList(product.id);
+
+  const head = `
+    <a class="back" href="${backHref}">‹ Back</a>
+    <h1>${esc(product.en)}</h1>
+    ${product.de ? `<p class="lead">On the shelf label: <strong lang="de">${esc(product.de)}</strong></p>` : `<p class="lead">Your own product</p>`}`;
+
+  const listButton = `
+    <button class="btn btn-primary btn-wide ${on ? "is-on" : ""}" data-action="toggle-list" data-id="${product.id}" aria-pressed="${on}">
+      ${on ? "On your list ✓ · tap to remove" : "Add to shopping list"}
+    </button>`;
+
+  if (product.notSold) {
+    return `${head}
+      <div class="card warn">
+        <p class="eyebrow">Not in supermarkets</p>
+        <p>${esc(product.notSold)}</p>
+      </div>
+      ${listButton}`;
+  }
+
+  // Regular visitors only need the aisle number, so it comes first.
+  const ownCard = spot ? `
+    <div class="card own">
+      <p class="eyebrow">${spot.exact ? "Your saved spot" : "Your aisle for this area"} · ${esc(storeLabel(store))}</p>
+      <p class="own-aisle">${spotLabel(spot)}</p>
+      ${spot.note ? `<p>${esc(spot.note)}</p>` : ""}
+    </div>` : "";
+
+  const saveBody = store ? `
+    <p class="muted">Which aisle in ${esc(storeLabel(store))}?</p>
+    ${aisleButtons("pick-aisle", product.id, own?.aisle)}
+    <form data-form="spot" data-id="${product.id}">
+      <label for="spot-aisle">Other aisle</label>
+      <input id="spot-aisle" value="${esc(own?.aisle)}" placeholder="e.g. 14 or B" maxlength="12" autocomplete="off">
+      <label for="spot-note">Note (optional)</label>
+      <input id="spot-note" value="${esc(own?.note)}" placeholder="e.g. left side, bottom shelf" maxlength="80" autocomplete="off">
+      <div class="actions">
+        <button class="btn btn-primary">Save</button>
+        ${own ? `<button type="button" class="btn" data-action="clear-spot" data-id="${product.id}">Forget it</button>` : ""}
+      </div>
+    </form>` : `
+    <p class="muted">First tell the app which store you are in.</p>
+    ${storePicker(ui)}`;
+
+  // Neighbours: the products listed around it in the same area.
+  const shelf = productsIn(section.id);
+  const at = shelf.findIndex((item) => item.id === product.id);
+  const from = Math.max(0, Math.min(at - 4, shelf.length - 9));
+  const neighbours = shelf.slice(from, from + 9).filter((item) => item.id !== product.id);
+
+  return `${head}
+    ${ownCard}
+    ${signBoard(section)}
+    ${mapCard(section)}
+    <div class="card tip"><p>${esc(product.tip || section.tip)}</p></div>
+    ${listButton}
+    ${panel(ui, "spot-panel", own ? "Change your saved aisle" : "Found it? Save the aisle", saveBody)}
+    ${panel(ui, "ask-panel", "Ask staff in German", askBody(product.de || product.en, product.en))}
+    ${neighbours.length ? panel(ui, "also-panel", "Also in this area", `
+      <div class="chips">${neighbours.map(chip).join("")}</div>
+      <a class="more" href="#s-${section.id}">Everything in <span lang="de">${esc(section.de)}</span> ›</a>`) : ""}
+    ${product.custom ? `<button class="btn btn-quiet" data-action="delete-custom" data-id="${product.id}">Delete my product</button>` : ""}`;
+}
+
+function viewMissing(backHref) {
+  return `
+    <a class="back" href="${backHref}">‹ Back</a>
+    <div class="card"><h2>This page no longer exists</h2><p class="muted">The product or area may have been deleted.</p></div>`;
+}
+
+// ---- Map --------------------------------------------------------------------
+
+export function viewMap(ui) {
+  const store = activeStore();
+  const zone = ZONES.find((entry) => entry.id === ui.zone);
+  const shown = zone ? sections.filter((section) => section.zoneId === zone.id) : sections;
+
+  return `
+    <h1>Store map</h1>
+    <p class="lead">A typical German grocery store. Tap an area to see what is there.</p>
+    ${storeMap(ui.zone, true)}
+    <div class="group-head">
+      <h2>${zone ? esc(zone.text) : "All areas in walking order"}</h2>
+      ${zone ? `<button class="btn btn-quiet" data-action="pick-zone" data-id="">Show all</button>` : ""}
+    </div>
+    <ul class="rows">
+      ${shown.map((section) => `
+        <li class="row">
+          <a class="row-main" href="#s-${section.id}">
+            <span class="stop">${section.stop}</span>
+            <span class="row-text">
+              <span class="row-sign" lang="de">${esc(section.de)}</span>
+              <span class="row-sub">${esc(section.en)}</span>
+            </span>
+            ${store?.aisles[section.id] ? `<span class="pill pill-own">Aisle ${esc(store.aisles[section.id])}</span>` : ""}
+            <span class="row-arrow" aria-hidden="true">›</span>
+          </a>
+        </li>`).join("")}
+    </ul>`;
+}
+
+export function viewSection(section, ui) {
+  const backHref = "#" + ui.lastTab;
+  if (!section) return viewMissing(backHref);
+  const store = activeStore();
+  const aisle = store?.aisles[section.id];
+
+  return `
+    <a class="back" href="${backHref}">‹ Back</a>
+    <h1>${esc(section.en)}</h1>
+    ${aisle ? `
+      <div class="card own">
+        <p class="eyebrow">Your aisle · ${esc(storeLabel(store))}</p>
+        <p class="own-aisle">Aisle ${esc(aisle)}</p>
+      </div>` : ""}
+    ${signBoard(section)}
+    ${mapCard(section)}
+    <div class="card tip"><p>${esc(section.tip)}</p></div>
+    ${store ? panel(ui, "spot-panel", aisle ? "Change the aisle of this area" : "Save the aisle of this area", `
+      <p class="muted">Which aisle in ${esc(storeLabel(store))}? Every product here will then show it.</p>
+      ${aisleButtons("pick-section-aisle", section.id, aisle)}
+      <form class="inline" data-form="aisle" data-id="${section.id}">
+        <label class="visually-hidden" for="aisle-input">Other aisle</label>
+        <input id="aisle-input" value="${esc(aisle)}" placeholder="Other, e.g. 14 or B" maxlength="12" autocomplete="off">
+        <button class="btn btn-primary">Save</button>
+      </form>`) : ""}
+    <h2>What you find here</h2>
+    ${productList(productsIn(section.id))}`;
+}
+
+// ---- Shopping list ----------------------------------------------------------
+
+export function viewList() {
+  const store = activeStore();
+
+  // Group the items by store area, in walking order. Free text goes last.
+  const groups = new Map();
+  for (const item of state.list) {
+    const product = item.productId ? productById(item.productId) : null;
+    const section = product && !product.notSold ? sectionOf(product) : null;
+    const key = section ? section.stop : 999;
+    if (!groups.has(key)) groups.set(key, { section, entries: [] });
+    groups.get(key).entries.push({ item, product });
+  }
+  const ordered = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, group]) => group);
+  const doneCount = state.list.filter((item) => item.done).length;
+
+  const row = ({ item, product }) => `
+    <li class="row ${item.done ? "is-done" : ""}">
+      <label class="check">
+        <input type="checkbox" data-action="toggle-done" data-id="${item.id}" ${item.done ? "checked" : ""}>
+        <span class="row-text">
+          <span class="row-name">${esc(item.text)}</span>
+          ${product ? `<span class="row-sub" lang="de">${esc(product.de || product.en)}</span>` : ""}
+        </span>
+      </label>
+      ${product ? `<a class="row-go" href="#p-${product.id}" aria-label="Where is ${esc(product.en)}?">Where?</a>` : ""}
+    </li>`;
+
+  return `
+    <h1>Shopping list</h1>
+    <form class="inline" data-form="list-add">
+      <label class="visually-hidden" for="list-input">Add an item</label>
+      <input id="list-input" placeholder="Add milk, Brot, bin bags" autocomplete="off" autocapitalize="off" enterkeyhint="done" maxlength="60">
+      <button class="btn btn-primary">Add</button>
+    </form>
+    ${state.list.length ? `
+      <p class="muted">Sorted in walking order: start at the top, finish at the checkout.</p>
+      ${ordered.map((group) => `
+        <section class="group">
+          <div class="group-head">
+            <h2 class="row-sign" ${group.section ? `lang="de"` : ""}>${group.section ? esc(group.section.de) : "Other items"}</h2>
+            ${group.section && store?.aisles[group.section.id] ? `<span class="pill pill-own">Aisle ${esc(store.aisles[group.section.id])}</span>` : ""}
+          </div>
+          <ul class="rows">${group.entries.map(row).join("")}</ul>
+        </section>`).join("")}
+      ${doneCount ? `<button class="btn btn-quiet" data-action="clear-done">Remove ${doneCount} ticked ${doneCount === 1 ? "item" : "items"}</button>` : ""}`
+    : `
+      <div class="card">
+        <h2>Nothing on the list yet</h2>
+        <p class="muted">Type an item above, or tap + next to any product. The list sorts itself so you walk through the store once.</p>
+      </div>`}`;
+}
+
+// ---- My stores --------------------------------------------------------------
+
+export function viewStores(ui) {
+  const active = activeStore();
+
+  const storeCard = (store) => {
+    const saved = Object.keys(store.aisles).length + Object.keys(store.spots).length;
+    const isActive = active?.id === store.id;
+    return `
+      <li class="card store ${isActive ? "is-active" : ""}">
+        <h2>${esc(storeLabel(store))}</h2>
+        <p class="muted">${saved} saved ${saved === 1 ? "aisle" : "aisles"}</p>
+        <div class="actions">
+          ${isActive
+            ? `<span class="pill pill-own">Shopping here</span>`
+            : `<button class="btn btn-primary" data-action="select-store" data-id="${store.id}">Shop here</button>`}
+          <button class="btn btn-quiet" data-action="delete-store" data-id="${store.id}">
+            ${ui.confirmDelete === store.id ? "Tap again to delete" : "Delete"}
+          </button>
+        </div>
+      </li>`;
+  };
+
+  return `
+    <a class="back" href="#${ui.lastTab}">‹ Back</a>
+    <h1>My stores</h1>
+    <p class="lead">Save an aisle once and the app shows it first on your next visit.</p>
+    ${state.stores.length ? `
+      <ul class="stores">${state.stores.map(storeCard).join("")}</ul>
+      ${active ? `<button class="btn" data-action="select-store" data-id="">I am in a different store</button>` : ""}` : ""}
+    <div class="card">
+      <h2>Add a store</h2>
+      ${storePicker(ui, false)}
+      <form data-form="store-add">
+        <label for="store-chain">${canLocate ? "Or choose the chain" : "Chain"}</label>
+        <select id="store-chain">${CHAINS.map((chain) => `<option>${esc(chain)}</option>`).join("")}</select>
+        <label for="store-name">Postcode or street (optional)</label>
+        <input id="store-name" placeholder="e.g. 60314 or Hanauer Landstraße" maxlength="40" autocomplete="off">
+        <button class="btn btn-primary">Add store</button>
+      </form>
+    </div>
+    <a class="more" href="#about">About and privacy ›</a>`;
+}
+
+// ---- About ------------------------------------------------------------------
+
+export function viewAbout(ui) {
+  const imprint = [IMPRINT.name, IMPRINT.address, IMPRINT.email].filter(Boolean);
+  return `
+    <a class="back" href="#${ui.lastTab}">‹ Back</a>
+    <h1>About ShelfScout</h1>
+    <div class="card">
+      <h2>What the app knows</h2>
+      <p>Areas, signs and tips describe a typical German grocery store. They are not measured in your branch. The aisles you save yourself are exact.</p>
+    </div>
+    <div class="card">
+      <h2>Privacy</h2>
+      <p>No account, no tracking, no adverts. Your stores, saved aisles and shopping list stay on this device.</p>
+      <p>Your position is read only when you tap “Use my current location”. It is sent once to the OpenStreetMap Overpass service (overpass-api.de) to list nearby shops, and is saved with the store on this device.</p>
+      <p>Store data © OpenStreetMap contributors.</p>
+    </div>
+    ${imprint.length ? `
+      <div class="card">
+        <h2>Imprint (Impressum)</h2>
+        ${imprint.map((line) => `<p>${esc(line)}</p>`).join("")}
+      </div>` : ""}`;
+}

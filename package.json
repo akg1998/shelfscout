@@ -1,0 +1,9 @@
+{
+  "name": "shelfscout",
+  "version": "1.0.0",
+  "description": "Find any product in a German grocery store.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  }
+}
