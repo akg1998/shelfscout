@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS counts (
 -- Answers of the search helper: what product some typed words mean and which
 -- store section it is in (see "where" in worker.js). Kept so the same words
 -- are answered at once the next time, and to see what the built-in list lacks.
---   q       = the words as typed, in lower case
+--   q       = the words as typed, in lower case; for Austria and Switzerland with "at:" or "ch:" in front
 --   section = id of a section in js/data.js, or empty
 --   sold    = 1 when supermarkets sell it
 --   at      = when the answer was made, in milliseconds

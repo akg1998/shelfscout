@@ -6,7 +6,8 @@
 //
 // Every text is written in both languages, side by side: t("English", "Deutsch").
 
-import { CHAINS, TRICKY_IDS, IMPRINT, OFFERS } from "./data.js";
+import { TRICKY_IDS, IMPRINT } from "./data.js";
+import { country, countryInfo, COUNTRIES } from "./country.js";
 import { SHOPS } from "./shops.js";
 import { findRoute, frontSlots } from "./route.js";
 import { state, isOnList, activeStore, storeLabel } from "./store.js";
@@ -94,7 +95,7 @@ function offersCard() {
     <div class="card">
       <h2>${t("This week's offers", "Angebote der Woche")}</h2>
       <div class="chips">
-        ${Object.entries(OFFERS)
+        ${Object.entries(countryInfo().offers)
           .sort(([a], [b]) => (b === myChain()) - (a === myChain())) // the user's own chain first
           .map(([chain, url]) => `<a class="chip ${chain === myChain() ? "is-on" : ""}" href="${url}" target="_blank" rel="noopener">${esc(chain)} ↗</a>`).join("")}
       </div>
@@ -442,7 +443,7 @@ function helperBlock(ui, text) {
       <div class="card warn" role="status">
         <p class="eyebrow">${label}</p>
         <p>${name}</p>
-        <p>${t("German supermarkets do not usually sell this.", "Das gibt es im Supermarkt normalerweise nicht.")}</p>
+        <p>${t("Supermarkets do not usually sell this.", "Das gibt es im Supermarkt normalerweise nicht.")}</p>
       </div>`;
   }
   return `
@@ -732,7 +733,7 @@ export function viewList() {
 // The chain "Other" is the only chain name that needs translating.
 const chainName = (chain) => (chain === "Other" ? t("Other", "Anderer Markt") : chain);
 // The chain of the user's store, when brand products can be marked for it.
-const myChain = () => (activeStore() && activeStore().chain !== "Other" ? activeStore().chain : "");
+const myChain = () => (activeStore() && countryInfo().shopWords[activeStore().chain] ? activeStore().chain : "");
 
 // Ways to tell the app which store you are in: by location or by chain.
 function storePicker(ui, withChains = true) {
@@ -760,7 +761,7 @@ function storePicker(ui, withChains = true) {
     ${withChains ? `
       <p class="muted">${canLocate ? t("Or pick the chain:", "Oder wähl die Kette:") : t("Pick the chain:", "Wähl die Kette:")}</p>
       <div class="chips">
-        ${CHAINS.slice(0, 8).map((chain) => `<button class="chip" data-action="quick-store" data-chain="${esc(chain)}">${esc(chain)}</button>`).join("")}
+        ${countryInfo().chains.slice(0, 8).map((chain) => `<button class="chip" data-action="quick-store" data-chain="${esc(chain)}">${esc(chain)}</button>`).join("")}
       </div>` : ""}`;
 }
 
@@ -770,7 +771,7 @@ export function viewStores(ui) {
 
   const storeCard = (store) => {
     const isActive = active?.id === store.id;
-    const offers = OFFERS[store.chain];
+    const offers = countryInfo().offers[store.chain];
     return `
       <li class="card store ${isActive ? "is-active" : ""}">
         <h2>${esc(storeLabel(store))}</h2>
@@ -798,7 +799,7 @@ export function viewStores(ui) {
       ${storePicker(ui, false)}
       <form data-form="store-add">
         <label for="store-chain">${canLocate ? t("Or choose the chain", "Oder wähl die Kette") : t("Chain", "Kette")}</label>
-        <select id="store-chain">${CHAINS.map((chain) => `<option value="${esc(chain)}">${esc(chainName(chain))}</option>`).join("")}</select>
+        <select id="store-chain">${countryInfo().chains.map((chain) => `<option value="${esc(chain)}">${esc(chainName(chain))}</option>`).join("")}</select>
         <label for="store-name">${t("Postcode or street (optional)", "Postleitzahl oder Straße (freiwillig)")}</label>
         <input id="store-name" placeholder="${t("e.g. 60314 or Hanauer Landstraße", "z. B. 60314 oder Hanauer Landstraße")}" maxlength="40" autocomplete="off">
         <button class="btn btn-primary">${t("Add store", "Markt hinzufügen")}</button>
@@ -838,8 +839,8 @@ export function viewAbout(ui) {
         "<strong>In welchem Bereich ein Produkt steht:</strong> zuverlässig. Pizza liegt in jedem Markt in der Tiefkühlung."
       )}</p>
       <p>${t(
-        "<strong>Where that area is in the store:</strong> the usual place is typical for German supermarkets. Every store is laid out a little differently, and no German chain publishes shelf positions or live stock, so the sign is what to rely on.",
-        "<strong>Wo dieser Bereich im Markt ist:</strong> Der übliche Platz ist typisch für deutsche Supermärkte. Jeder Markt ist etwas anders aufgebaut, und keine deutsche Kette veröffentlicht Regalplätze oder aktuelle Bestände. Verlass dich deshalb auf das Schild."
+        "<strong>Where that area is in the store:</strong> the usual place is typical for supermarkets in Germany, Austria and Switzerland. Every store is laid out a little differently, and no chain publishes shelf positions or live stock, so the sign is what to rely on.",
+        "<strong>Wo dieser Bereich im Markt ist:</strong> Der übliche Platz ist typisch für Supermärkte in Deutschland, Österreich und der Schweiz. Jeder Markt ist etwas anders aufgebaut, und keine Kette veröffentlicht Regalplätze oder aktuelle Bestände. Verlass dich deshalb auf das Schild."
       )}</p>
       <p>${t(
         "<strong>Words the app has no entry for:</strong> an AI helper works out which product you mean, its German name and its area. It is marked “AI helper · can be wrong”; the area is usually right, the German name less reliably so.",
@@ -897,6 +898,16 @@ export function viewAbout(ui) {
       <p class="muted">${t(
         "The app follows the language of your phone until you choose one here.",
         "Die App folgt der Sprache deines Handys, bis du hier eine wählst."
+      )}</p>
+    </div>
+    <div class="card">
+      <h2>${t("Country", "Land")}</h2>
+      <div class="chips">
+        ${Object.entries(COUNTRIES).map(([code, land]) => `<button class="chip ${country() === code ? "is-on" : ""}" data-action="set-country" data-country="${code}" aria-pressed="${country() === code}">${t(land.en, land.de)}</button>`).join("")}
+      </div>
+      <p class="muted">${t(
+        "Decides the chains, the words on shelf labels and the product photos. The app takes it from your phone's time zone and language until you choose one here.",
+        "Bestimmt die Ketten, die Wörter auf den Regaletiketten und die Produktfotos. Die App nimmt es aus der Zeitzone und der Sprache deines Handys, bis du hier eins wählst."
       )}</p>
     </div>
     <button class="btn" data-action="intro-open">${t("Show the tutorial again", "Anleitung noch einmal zeigen")}</button>

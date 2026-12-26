@@ -4,7 +4,7 @@
 //
 //   POST /count     { kind, label }   -> add 1 to today's total for that kind and label
 //   POST /identify  { image }         -> what product a photo shows: { de, en, brand }
-//   POST /where     { q }             -> what product some words mean and its section: { de, en, section, sold }
+//   POST /where     { q, country }    -> what product some words mean and its section: { de, en, section, sold }
 //
 // A count carries no id at all. No names, no accounts, no IP addresses and
 // no photos are stored.
@@ -15,6 +15,7 @@ const ALLOWED_ORIGINS = ["https://akg1998.github.io", "http://localhost:5173"];
 // The counts the app may send (see js/count.js) and what their label looks like.
 const COUNTS = {
   open: /^(de|en)$/,                        // app opened, by language
+  country: /^(de|at|ch)$/,                  // app opened, by the country it is set to
   page: /^(de|en)\/[a-z0-9-]{1,60}$/,       // a page made for Google was opened
   product: /^[a-z0-9-]{1,60}$/,             // product looked at in the app
   search: /^(found|missed)$/,               // a search gave results or none
@@ -30,7 +31,7 @@ const NEW_LABELS_PER_DAY = 3000;            // against filling the database with
 // so the daily share below stays well inside the free allowance.
 const PHOTO_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const PHOTOS_PER_DAY = 300;
-const PHOTO_PROMPT = `This is a photo of one product from a supermarket in Germany. What kind of product is it?
+const PHOTO_PROMPT = `This is a photo of one product from a supermarket in Germany, Austria or Switzerland. What kind of product is it?
 Answer with JSON only: {"de": "<the German word for this kind of product, 1-3 words, as on a shelf label>", "en": "<the English word for it, 1-3 words>", "brand": "<brand name or empty>"}
 Name the kind of product, not the brand: for a jar of Nutella answer "Nuss-Nougat-Creme" and "chocolate spread".
 If you cannot tell what it is, answer {"de": "", "en": "", "brand": ""}.`;
@@ -68,17 +69,23 @@ const SECTION_HINTS = {
   checkout: "chewing gum, batteries, tobacco, gift cards at the tills",
 };
 const SECTION_IDS = Object.keys(SECTION_HINTS);
-const HELPER_PROMPT = `You help shoppers in German supermarkets such as Edeka, Rewe, Lidl and Aldi.
+// The countries the app covers, and how the helper is told about each.
+const HELPER_COUNTRIES = {
+  de: "supermarkets in Germany such as Edeka, Rewe, Lidl and Aldi",
+  at: "supermarkets in Austria such as Billa, Spar, Hofer and Lidl. Use the Austrian words (Topfen, Schlagobers, Erdäpfel, Faschiertes)",
+  ch: "supermarkets in German-speaking Switzerland such as Migros, Coop, Denner and Aldi. Use the Swiss words (Rahm, Poulet, Rüebli, Glace)",
+};
+const HELPER_PROMPT = `You help shoppers in {country}.
 A shopper typed these words into a product search: "{words}"
-Say which product they mean and in which section of a German supermarket it stands.
+Say which product they mean and in which section of such a supermarket it stands.
 The sections (id: what is there):
 ${SECTION_IDS.map((id) => `${id}: ${SECTION_HINTS[id]}`).join("\n")}
 Answer with JSON only:
 {"de": "<the real German word for it as printed on packs or shelf labels, 1-3 words>", "en": "<plain English name, 1-4 words>", "section": "<one id from the list>", "sold": true, "sure": true}
 Rules:
-- "de" must be a word Germans really use for this product. Never make up a German word. If you only know the English or foreign name, repeat that name.
+- "de" must be a German word that is really used there for this product. Never make up a German word. If you only know the English or foreign name, repeat that name.
 - Set "sure": false when you are guessing what the product is, or when the words could mean several things.
-- If German supermarkets normally do not sell it (for example medicine, tools, hardware), answer with "sold": false and "section": "".
+- If supermarkets there normally do not sell it (for example medicine, tools, hardware), answer with "sold": false and "section": "".
 - If the words are not a product at all, answer {"de": "", "en": "", "section": "", "sold": false, "sure": false}.`;
 
 export default {
@@ -170,12 +177,15 @@ async function identify(env, origin, { image }) {
 // ("coconut powder", "besan") and which store section it is in. Answers are
 // kept, so the same words cost nothing the next time. Only the words and
 // the answer are stored, never who asked.
-async function where(env, origin, { q }) {
+async function where(env, origin, { q, country }) {
   if (!ALLOWED_ORIGINS.includes(origin)) throw fail(403, "Not allowed");
   const words = typeof q === "string" ? q.trim().toLowerCase().replace(/\s+/g, " ") : "";
   if (!/^[\p{L}\p{N} &'.,\/-]{3,40}$/u.test(words)) throw fail(400, "Search not readable");
+  const land = HELPER_COUNTRIES[country] ? country : "de";
+  // Answers are kept per country: the same words can mean another label there.
+  const key = land === "de" ? words : `${land}:${words}`;
 
-  const kept = await env.DB.prepare("SELECT de, en, section, sold FROM answers WHERE q = ?1").bind(words).first();
+  const kept = await env.DB.prepare("SELECT de, en, section, sold FROM answers WHERE q = ?1").bind(key).first();
   if (kept) return { de: kept.de, en: kept.en, section: kept.section, sold: Boolean(kept.sold) };
 
   // A new question: count it first, so a flood cannot use more than the day's share.
@@ -190,7 +200,7 @@ async function where(env, origin, { q }) {
   let answer;
   try {
     const result = await env.AI.run(HELPER_MODEL, {
-      messages: [{ role: "user", content: HELPER_PROMPT.replace("{words}", words) }],
+      messages: [{ role: "user", content: HELPER_PROMPT.replace("{country}", HELPER_COUNTRIES[land]).replace("{words}", words) }],
       max_tokens: 90,
       temperature: 0,
     });
@@ -206,7 +216,7 @@ async function where(env, origin, { q }) {
   const found = { de: tidy(seen?.de), en: tidy(seen?.en), section, sold: seen?.sold !== false && Boolean(section) };
   await env.DB
     .prepare("INSERT OR REPLACE INTO answers (q, de, en, section, sold, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-    .bind(words, found.de, found.en, found.section, found.sold ? 1 : 0, Date.now())
+    .bind(key, found.de, found.en, found.section, found.sold ? 1 : 0, Date.now())
     .run();
   return found;
 }

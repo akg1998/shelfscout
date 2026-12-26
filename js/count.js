@@ -5,6 +5,7 @@
 // visitor from another.
 //
 //   open     de | en                the app was opened, and in which language
+//   country  de | at | ch           the country the app is set to when opened
 //   page     en/dates               a page made for Google was opened
 //   product  fresh-yeast            a product was looked at in the app
 //   search   found | missed         a search gave results or none

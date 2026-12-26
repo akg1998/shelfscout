@@ -4,6 +4,7 @@
 // backend/worker.js). Its answer is a suggestion and is shown as one.
 
 import { SERVICE_API } from "./service.js";
+import { country } from "./country.js";
 
 // The helper needs the service, so it works where the service answers.
 export const canHelp = Boolean(SERVICE_API);
@@ -15,7 +16,7 @@ export async function askHelper(words) {
     const response = await fetch(`${SERVICE_API}/where`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ q: words }),
+      body: JSON.stringify({ q: words, country: country() }),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) return null;

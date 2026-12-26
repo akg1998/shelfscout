@@ -9,7 +9,7 @@ import { canHelp, askHelper } from "./helper.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
-import { CHAINS, germanSlug } from "./data.js";
+import { country, countryInfo, COUNTRIES, setCountry, userChoseCountry } from "./country.js";
 import { drawRoutes } from "./route.js";
 
 const view = document.getElementById("view");
@@ -167,6 +167,16 @@ function showLarge(text) {
 
 // ---- Stores ---------------------------------------------------------------------
 
+// Change the country: the product names, tips, chains and photos follow.
+function switchCountry(code, keep) {
+  setCountry(code, keep);
+  catalog.refreshCatalog();
+  ui.photos = null;
+  ui.helper = null;
+  const land = COUNTRIES[code];
+  toast(t(`Country: ${land.en}`, `Land: ${land.de}`));
+}
+
 // A store was picked in the store picker. It is added unless the user has
 // it already, and then the app goes back to where the user came from.
 function pickStore(chain, name, position) {
@@ -177,7 +187,7 @@ function pickStore(chain, name, position) {
   toast(isNew
     ? t(`You are shopping at ${label}`, `Du kaufst bei ${label} ein`)
     : t(`${label} was already saved. You are shopping there now.`, `${label} war schon gespeichert. Du kaufst jetzt dort ein.`));
-  if (isNew) count("store", CHAINS.includes(chosen.chain) ? chosen.chain : "Other");
+  if (isNew) count("store", countryInfo().chains.includes(chosen.chain) ? chosen.chain : "Other");
   if (currentRoute().name === "stores") location.hash = "#" + ui.lastTab;
   else render();
 }
@@ -199,7 +209,11 @@ async function locate() {
 
   if (ui.here && !ui.locateMessage) {
     try {
-      ui.nearby = await nearbyStores(ui.here);
+      const found = await nearbyStores(ui.here);
+      // The position shows which country this is. It corrects the app's guess,
+      // unless the user chose the country themselves.
+      if (found.country && found.country !== country() && !userChoseCountry()) switchCountry(found.country, false);
+      ui.nearby = found.shops;
       // Standing in a store: the nearest shop is right here and the next one
       // is clearly farther away. Then there is nothing to choose from.
       const [nearest, next] = ui.nearby;
@@ -246,7 +260,8 @@ async function selectStoreByPosition() {
 // other shops.
 async function loadPhotos(product, otherShops = false) {
   const active = store.activeStore();
-  const chain = !otherShops && active && active.chain !== "Other" ? active.chain : "";
+  // Only a chain the product database knows in this country can narrow the photos.
+  const chain = !otherShops && active && countryInfo().shopWords[active.chain] ? active.chain : "";
   if (!navigator.onLine) {
     ui.photos = { id: product.id, error: t("You are offline. Photos need a connection.", "Du bist offline. Fotos brauchen eine Verbindung."), items: [] };
     return render();
@@ -368,7 +383,7 @@ document.addEventListener("change", (event) => {
 // The address the app is served from, and a product's page for Google
 // (made by make-pages.mjs). A shared link to that page shows a preview.
 const SITE = new URL(".", location.href).href;
-const productPage = (product) => `${SITE}${lang}/${lang === "de" ? germanSlug(product.de) : product.id}.html`;
+const productPage = (product) => `${SITE}${lang}/${lang === "de" ? product.page : product.id}.html`;
 
 // Hand a text and a link to the phone's own share sheet. Where there is
 // none (most laptops), copy them instead.
@@ -593,7 +608,7 @@ const actions = {
   // Sharing
   "share-app"() {
     shareLink("app", t(
-      "Find anything in a German supermarket: the section and the sign to look for. Free, no account.",
+      "Find anything in the supermarket: the section and the sign to look for. Free, no account.",
       "Finde alles im Supermarkt: die Abteilung und das passende Schild. Kostenlos, ohne Anmeldung."
     ), SITE);
   },
@@ -602,7 +617,7 @@ const actions = {
     if (!product) return;
     const sign = catalog.sectionOf(product).de;
     shareLink("product", t(
-      `${product.name} in a German supermarket: look for the sign “${sign}”.`,
+      `${product.name} in the supermarket: look for the sign “${sign}”.`,
       `${product.name} im Supermarkt: Achte auf das Schild „${sign}“.`
     ), product.custom ? SITE : productPage(product)); // a user's own product has no page
   },
@@ -615,6 +630,12 @@ const actions = {
     refresh();
   },
 
+  // Country buttons on the About screen.
+  "set-country"({ country: code }) {
+    if (code === country() && userChoseCountry()) return;
+    switchCountry(code, true);
+    render();
+  },
   // The switch for anonymous counts on the About screen.
   "toggle-counting"() {
     setCounting(!countingOn());
@@ -752,6 +773,7 @@ onNavigate();
 // followed a link to one product gets that answer first, the tutorial later.
 if (!store.state.seenIntro && currentRoute().name === "find") openIntro();
 count("open", lang);
+count("country", country());
 selectStoreByPosition();
 
 // Offline support. Only works on https or localhost; anywhere else the app

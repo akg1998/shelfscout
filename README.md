@@ -26,6 +26,7 @@ ShelfScout is a free web app. It needs no account, shows no adverts and is not a
 - **Helps you ask.** "Show this to staff" fills the screen with the German sentence, and the phone can speak it.
 - **Links to this week's offers** on each chain's own page.
 - **Speaks English and German.** It follows the language of your phone; you can switch on the About screen.
+- **Works in Germany, Austria and Switzerland.** The app takes the country from the phone's time zone and language, and from your position when you look up stores. It then uses that country's chains, shelf-label words (Quark is Topfen in Austria, Sahne is Rahm in Switzerland), product photos and tips.
 
 It covers 409 everyday product types in 25 store sections, for Edeka, Rewe, Lidl, Aldi, Penny, Netto, Kaufland and other German grocery stores.
 
@@ -95,6 +96,8 @@ The app talks to three outside services:
 | `js/search.js` | Search: English or German words, umlaut variants, small typos, single-word fallback |
 | `js/store.js` | What the user saves, kept in `localStorage` under `shelfscout.v1` |
 | `js/lang.js` | Picks German or English and provides `t("English", "Deutsch")` |
+| `js/country.js` | Picks Germany, Austria or Switzerland, with each country's chains and offer links |
+| `js/data-local.js` | Shelf-label words and tips that differ in Austria and Switzerland |
 | `js/locate.js` | Position lookup and nearby stores from OpenStreetMap |
 | `js/online.js` | Brand-product search, product photos and barcode lookup from Open Food Facts |
 | `js/photo.js` | Search by photo: reads a barcode on the phone, or sends the photo to the service |

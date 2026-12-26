@@ -6,16 +6,15 @@
 // one area. Anything unclear is left out instead of guessed.
 
 import { normalize } from "./search.js";
+import { countryInfo } from "./country.js";
 
 const SEARCH_URL = "https://search.openfoodfacts.org/search";
 
 // Open Food Facts also records in which shops volunteers saw a product. That
-// record is far from complete, so it is used to put products of the user's
-// chain first, never to hide the others. Chain name -> shop word in the database.
-const STORE_WORDS = {
-  "Edeka": "edeka", "Rewe": "rewe", "Lidl": "lidl", "Aldi Süd": "aldi", "Aldi Nord": "aldi", "Penny": "penny",
-  "Netto": "netto", "Kaufland": "kaufland", "Norma": "norma", "tegut": "tegut", "Globus": "globus",
-};
+// record is far from complete, so in the brand search it is used to put
+// products of the user's chain first, never to hide the others. The word the
+// database uses for each chain is in country.js.
+const shopWord = (chain) => countryInfo().shopWords[chain];
 
 // Open Food Facts category -> store area. Checked from top to bottom, first
 // hit wins, so the specific rules (frozen, canned) stand above general ones.
@@ -68,10 +67,10 @@ export function areaFor(categories) {
   return null;
 }
 
-// One request to the database: products sold in Germany that match `text`,
+// One request to the database: products sold in the user's country that match `text`,
 // with the named fields.
 async function askDatabase(text, fields) {
-  const params = new URLSearchParams({ q: `${text} countries:"en:germany"`, page_size: "24", fields, langs: "de,en" });
+  const params = new URLSearchParams({ q: `${text} countries:"${countryInfo().database}"`, page_size: "24", fields, langs: "de,en" });
   const response = await fetch(`${SEARCH_URL}?${params}`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Online search failed");
   const { hits = [] } = await response.json();
@@ -107,7 +106,7 @@ async function fetchProducts(text) {
 // listed = true when the database records the product for the user's chain;
 // those come first.
 export async function searchOnline(query, chain) {
-  const word = STORE_WORDS[chain];
+  const word = shopWord(chain);
   const [inChain, all] = await Promise.all([
     word ? fetchProducts(`${query} stores:"${word}"`).catch(() => []) : [],
     fetchProducts(query),
@@ -130,7 +129,7 @@ export async function fetchPhotos(germanName, chain) {
   // "Pfirsiche & Nektarinen" -> "Pfirsiche", "Blätterteig (TK)" -> "Blätterteig"
   const text = germanName.split(/[&(,]/)[0].trim();
   const key = normalize(text).split(" ").filter((word) => word.length >= 4).pop() || normalize(text);
-  const word = STORE_WORDS[chain];
+  const word = shopWord(chain);
   const hits = await askDatabase(word ? `${text} stores:"${word}"` : text, "code,product_name,brands,image_front_small_url");
 
   // Within one chain many products carry the chain's own brand, so there
