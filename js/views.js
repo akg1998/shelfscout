@@ -8,6 +8,7 @@
 
 import { TRICKY_IDS, IMPRINT, OFFERS } from "./data.js";
 import { SHOPS } from "./shops.js";
+import { findRoute, frontSlots } from "./route.js";
 import { state, isOnList } from "./store.js";
 import { sections, sectionById, sectionOf, productById, productsIn, search } from "./catalog.js";
 import { t, german, lang } from "./lang.js";
@@ -100,73 +101,102 @@ function offersCard() {
 // ---- Shop maps ---------------------------------------------------------------
 // A few shops have a map: their layout was written down by someone who
 // walked through them (see shops.js). Everything is seen from the front of
-// the shop, by the tills, looking towards the back.
+// the shop, looking towards the back. The way from the entrance to an area
+// is worked out and drawn by route.js.
 
 export const shopById = (id) => SHOPS.find((shop) => shop.id === id) || null;
 // The shop the user picked as theirs, if it (still) has a map.
 const myShop = () => shopById(state.shop);
 
+const rowName = (i, count) => t(`Shelf row ${i + 1} of ${count}, counted from the left`, `Regalreihe ${i + 1} von ${count}, von links gezählt`);
+
 // The parts of a shop in a fixed order, each with its name and its areas.
 function shopZones(shop) {
-  const count = shop.aisles.length;
   return [
     { name: t("Left wall, from the front to the back", "Linke Wand, von vorn nach hinten"), ids: shop.left },
     { name: t("Back wall, from left to right", "Rückwand, von links nach rechts"), ids: shop.back },
-    { name: t("Right wall, from the back to the front", "Rechte Wand, von hinten nach vorn"), ids: shop.right },
-    ...shop.aisles.map((ids, i) => ({ name: t(`Aisle ${i + 1} of ${count}, counted from the left`, `Gang ${i + 1} von ${count}, von links gezählt`), ids })),
-    { name: t("At the front, by the tills", "Vorn bei den Kassen"), ids: shop.front },
+    { name: t("Right wall, from the front to the back", "Rechte Wand, von vorn nach hinten"), ids: shop.right },
+    ...shop.aisles.map((ids, i) => ({ name: rowName(i, shop.aisles.length) + t(", from the front to the back", ", von vorn nach hinten"), ids })),
+    { name: t("At the front, from left to right", "Vorn, von links nach rechts"), ids: shop.front },
   ].filter((zone) => zone.ids.length);
 }
 
-// Where an area is in a shop, in words: ["Back wall, on the left", …].
-// Empty when the map does not show the area.
-function whereInShop(shop, sectionId) {
-  // Which third of a wall: start, middle or end.
-  const part = (ids, words) => (ids.length === 1 ? "" : words[Math.round((ids.indexOf(sectionId) / (ids.length - 1)) * 2)]);
-  const places = [];
-  if (shop.left.includes(sectionId)) {
-    places.push(t("Left wall", "Linke Wand") + part(shop.left, t([", near the front", ", halfway along", ", at the back"], [", vorn", ", in der Mitte", ", hinten"])));
+// Where the end of a route is, in words: "Back wall, on the left".
+function placeName(shop, route) {
+  const [, a, b] = route.key.split("-").map(Number);
+  // Which third of a wall or row: 0 start, 1 middle, 2 end.
+  const third = (index, count) => (count === 1 ? -1 : Math.round((index / (count - 1)) * 2));
+  const deep = t([", near the front", ", halfway along", ", at the back"], [", vorn", ", in der Mitte", ", hinten"]);
+  const wide = t([", on the left", ", in the middle", ", on the right"], [", links", ", in der Mitte", ", rechts"]);
+  if (route.zone === "left") return t("Left wall", "Linke Wand") + (deep[third(a, shop.left.length)] || "");
+  if (route.zone === "right") return t("Right wall", "Rechte Wand") + (deep[third(a, shop.right.length)] || "");
+  if (route.zone === "back") return t("Back wall", "Rückwand") + (wide[third(a, shop.back.length)] || "");
+  if (route.zone === "row") return rowName(a, shop.aisles.length) + (deep[third(b, shop.aisles[a].length)] || "");
+  return t("At the front", "Vorn") + (wide[third(a, frontSlots(shop).length)] || "");
+}
+
+// The way from the entrance, as two or three short steps.
+function routeSteps(shop, route) {
+  const rows = shop.aisles.length;
+  const side = (which) => (which === "left" ? t("left", "links") : t("right", "rechts"));
+
+  if (route.zone === "front") {
+    return [route.first === "straight"
+      ? t("Come in. It is right at the front, ahead of you.", "Geh hinein. Es ist gleich vorn, direkt vor dir.")
+      : t(`Come in and turn ${side(route.first)}. It is at the front.`, `Geh hinein und nach ${side(route.first)}. Es ist gleich vorn.`)];
   }
-  if (shop.back.includes(sectionId)) {
-    places.push(t("Back wall", "Rückwand") + part(shop.back, t([", on the left", ", in the middle", ", on the right"], [", links", ", in der Mitte", ", rechts"])));
+
+  // The walkway to walk up: along a wall or between two shelf rows.
+  const k = route.walkway - 0.5;
+  const walkway = k === 0 ? t("the walkway along the left wall", "den Gang an der linken Wand")
+    : k === rows ? t("the walkway along the right wall", "den Gang an der rechten Wand")
+    : t(`the walkway between shelf rows ${k} and ${k + 1}`, `den Gang zwischen Regalreihe ${k} und ${k + 1}`);
+
+  // Walking along the front to the left, you turn right into a walkway, and the other way round.
+  const steps = route.first === "straight"
+    ? [t(`Come in and walk straight ahead into ${walkway}.`, `Geh hinein und geradeaus in ${walkway}.`)]
+    : [
+      t(`Come in and turn ${side(route.first)} along the front.`, `Geh hinein und vorn nach ${side(route.first)}.`),
+      t(`Turn ${side(route.first === "left" ? "right" : "left")} into ${walkway}.`, `Bieg ${side(route.first === "left" ? "right" : "left")} in ${walkway} ein.`),
+    ];
+
+  if (route.zone === "back") {
+    steps.push(route.turn === "ahead"
+      ? t("Walk to the back wall. It is straight ahead of you.", "Geh bis zur Rückwand. Es ist direkt vor dir.")
+      // Walking left along the back wall, the wall is on your right, and the other way round.
+      : t(`Walk to the back wall and turn ${side(route.turn)}. It is on your ${side(route.turn === "left" ? "right" : "left")}.`,
+        `Geh bis zur Rückwand und bieg ${side(route.turn)} ab. Es steht ${side(route.turn === "left" ? "right" : "left")}.`));
+  } else {
+    const deep = t(["near the front", "halfway along", "at the back"], ["gleich vorn", "auf halber Strecke", "hinten"])[route.depth];
+    steps.push(t(`It is on your ${side(route.side)}, ${deep}.`, `Es steht ${side(route.side)}, ${deep}.`));
   }
-  if (shop.right.includes(sectionId)) {
-    places.push(t("Right wall", "Rechte Wand") + part(shop.right, t([", at the back", ", halfway along", ", near the front"], [", hinten", ", in der Mitte", ", vorn"])));
-  }
-  shop.aisles.forEach((ids, i) => {
-    if (ids.includes(sectionId)) {
-      places.push(t(`Aisle ${i + 1} of ${shop.aisles.length}, counted from the left`, `Gang ${i + 1} von ${shop.aisles.length}, von links gezählt`));
-    }
-  });
-  if (shop.front.includes(sectionId)) places.push(t("At the front, by the tills", "Vorn bei den Kassen"));
-  return places;
+  return steps;
 }
 
 // The map: the shop from above, with the back wall at the top and the
-// entrance at the bottom. "hereId" is the area to highlight, if any.
-function shopPlan(shop, hereId = "") {
-  const cell = (id) => {
+// entrance at the bottom. With a route, its end is highlighted and route.js
+// draws the dotted way to it.
+function shopPlan(shop, route = null) {
+  const cell = (id, key) => {
     const section = sectionById(id);
-    return section ? `<a class="plan-cell ${id === hereId ? "is-here" : ""}" href="#s-${id}" lang="de">${esc(section.de)}</a>` : "";
+    return section ? `<a class="plan-cell ${key === route?.key ? "is-here" : ""}" data-key="${key}" href="#s-${id}" lang="de">${esc(section.de)}</a>` : "";
   };
-  // What stands at the left, middle and right of the front: entrance, tills.
-  const frontSlot = (where) => `<span>${[
-    shop.entrance === where ? `<strong>${t("Entrance", "Eingang")} ↑</strong>` : "",
-    shop.checkout === where ? t("Tills", "Kassen") : "",
-  ].filter(Boolean).join(" · ")}</span>`;
+  // Side walls and shelf rows are written down from the front to the back,
+  // and the front is at the bottom of the map, so they are drawn upside down.
+  const column = (ids, name) => ids.map((id, j) => cell(id, `${name}-${j}`)).reverse().join("");
+  const way = route ? `data-route="${esc(JSON.stringify({ key: route.key, zone: route.zone, walkway: route.walkway }))}"` : "";
 
   return `
-    <div class="plan">
-      <div class="plan-row">${shop.back.map(cell).join("")}</div>
+    <div class="plan" ${way}>
+      <div class="plan-row plan-back">${shop.back.map((id, j) => cell(id, `back-${j}`)).join("")}</div>
       <div class="plan-mid">
-        <div class="plan-wall">${[...shop.left].reverse().map(cell).join("")}</div>
-        <div class="plan-aisles">
-          ${shop.aisles.map((ids, i) => `<div class="plan-aisle"><span class="plan-no">${i + 1}</span>${ids.map(cell).join("")}</div>`).join("")}
-        </div>
-        <div class="plan-wall">${shop.right.map(cell).join("")}</div>
+        <div class="plan-wall">${column(shop.left, "left")}</div>
+        ${shop.aisles.map((ids, i) => `<div class="plan-aisle"><span class="plan-no">${i + 1}</span>${column(ids, `row-${i}`)}</div>`).join("")}
+        <div class="plan-wall">${column(shop.right, "right")}</div>
       </div>
-      ${shop.front.length ? `<div class="plan-row">${shop.front.map(cell).join("")}</div>` : ""}
-      <div class="plan-front">${frontSlot("left")}${frontSlot("middle")}${frontSlot("right")}</div>
+      <div class="plan-row plan-front">
+        ${frontSlots(shop).map((id, s) => (id === "door" ? `<span class="plan-door">${t("Entrance", "Eingang")}</span>` : cell(id, `front-${s}`))).join("")}
+      </div>
     </div>`;
 }
 
@@ -175,17 +205,18 @@ function shopPlan(shop, hereId = "") {
 function placeCard(section) {
   const shop = myShop();
   if (!shop) return usualPlaceCard(section);
-  const sectionId = section.id;
-  const places = whereInShop(shop, sectionId);
+  const route = findRoute(shop, section.id);
   return `
     <div class="card">
       <p class="eyebrow">${t("In your shop", "In deinem Markt")} · ${esc(shop.name)}</p>
-      ${places.length
-        ? `<p><strong>${places.map(esc).join(` ${t("and", "und")} `)}</strong></p>${shopPlan(shop, sectionId)}`
-        : `<p class="muted">${t("The map of this shop does not show this area.", "Die Karte dieses Marktes zeigt diesen Bereich nicht.")}</p>`}
+      ${route ? `
+        <p><strong>${esc(placeName(shop, route))}</strong></p>
+        ${shopPlan(shop, route)}
+        <ol class="route-steps">${routeSteps(shop, route).map((step) => `<li>${esc(step)}</li>`).join("")}</ol>`
+      : `<p class="muted">${t("The map of this shop does not show this area.", "Die Karte dieses Marktes zeigt diesen Bereich nicht.")}</p>`}
       <a class="more" href="#m-${shop.id}">${t("The whole map", "Die ganze Karte")} ›</a>
     </div>
-    ${places.length ? "" : usualPlaceCard(section)}`;
+    ${route ? "" : usualPlaceCard(section)}`;
 }
 
 // One shop's map with everything in it listed in words.
@@ -205,8 +236,8 @@ export function viewShop(shop, ui) {
       ${mine ? t("This is no longer my shop", "Das ist nicht mehr mein Markt") : t("This is my shop", "Das ist mein Markt")}
     </button>
     <p class="muted">${mine
-      ? t("Product pages show where things are in this shop.", "Die Produktseiten zeigen, wo etwas in diesem Markt steht.")
-      : t("Then every product page shows where it is in this shop.", "Dann zeigt jede Produktseite, wo das Produkt in diesem Markt steht.")}</p>
+      ? t("Product pages show the way from the entrance in this shop.", "Die Produktseiten zeigen den Weg vom Eingang in diesem Markt.")
+      : t("Then every product page shows the way from the entrance in this shop.", "Dann zeigt jede Produktseite den Weg vom Eingang in diesem Markt.")}</p>
     <h2>${t("What is where", "Was steht wo")}</h2>
     ${shopZones(shop).map((zone) => `
       <div class="card">

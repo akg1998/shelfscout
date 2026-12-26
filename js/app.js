@@ -7,6 +7,7 @@ import { searchOnline } from "./online.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
 import { germanSlug } from "./data.js";
+import { drawRoutes } from "./route.js";
 
 const view = document.getElementById("view");
 const overlay = document.getElementById("overlay");
@@ -67,6 +68,7 @@ function render() {
   if (route.name === "shop") view.innerHTML = views.viewShop(views.shopById(route.id), ui);
 
   renderFrame(route);
+  drawRoutes(); // the dotted way on a shop map, if the screen shows one
 }
 
 // Tab highlight and list counter.
@@ -437,6 +439,11 @@ function countSearchSoon() {
     if (!found) count("miss", text.slice(0, 40));
   }, 2000);
 }
+
+// The way on a shop map is measured from the map as drawn, so it is drawn
+// again when the window changes size or the fonts have arrived.
+window.addEventListener("resize", drawRoutes);
+document.fonts?.ready.then(drawRoutes);
 
 // ---- Start ------------------------------------------------------------------
 
