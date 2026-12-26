@@ -4,10 +4,12 @@
 const KEY = "shelfscout.v1";
 
 const EMPTY = {
-  stores: [],          // [{ id, chain, name, lat, lon, aisles: {sectionId: "7"}, spots: {productId: {aisle, note}} }]
+  stores: [],          // [{ id, chain, name, lat, lon, aisles: {sectionId: "7"}, aisleAt: {sectionId: time},
+                       //    spots: {productId: {aisle, note, at: time}} }]
   activeStoreId: null, // the store you are shopping in right now
-  list: [],            // [{ id, productId, text, done }]
+  list: [],            // [{ id, productId, sec, text, done }]  (sec = area of an online product)
   custom: [],          // products the user added: [{ id, en, de, sec, aka }]
+  moved: {},           // corrections: { productId: sectionId } "in my store this is in another area"
   recent: [],          // last opened product ids
 };
 
@@ -68,8 +70,14 @@ export function storeLabel(store) {
 export function setSectionAisle(sectionId, aisle) {
   const store = activeStore();
   if (!store) return;
-  if (aisle.trim()) store.aisles[sectionId] = aisle.trim();
-  else delete store.aisles[sectionId];
+  store.aisleAt = store.aisleAt || {};
+  if (aisle.trim()) {
+    store.aisles[sectionId] = aisle.trim();
+    store.aisleAt[sectionId] = Date.now();
+  } else {
+    delete store.aisles[sectionId];
+    delete store.aisleAt[sectionId];
+  }
   save();
 }
 
@@ -77,7 +85,7 @@ export function setSectionAisle(sectionId, aisle) {
 export function setSpot(productId, aisle, note) {
   const store = activeStore();
   if (!store) return;
-  if (aisle.trim() || note.trim()) store.spots[productId] = { aisle: aisle.trim(), note: note.trim() };
+  if (aisle.trim() || note.trim()) store.spots[productId] = { aisle: aisle.trim(), note: note.trim(), at: Date.now() };
   else delete store.spots[productId];
   save();
 }
@@ -90,15 +98,31 @@ export function knownSpot(product) {
   const spot = store.spots[product.id];
   if (spot) return { ...spot, exact: true };
   const aisle = store.aisles[product.sec];
-  return aisle ? { aisle, note: "", exact: false } : null;
+  return aisle ? { aisle, note: "", exact: false, at: store.aisleAt?.[product.sec] } : null;
+}
+
+// "Still right": the saved place was checked again today.
+export function confirmSpot(product) {
+  const store = activeStore();
+  if (!store) return;
+  if (store.spots[product.id]) store.spots[product.id].at = Date.now();
+  else if (store.aisles[product.sec]) (store.aisleAt = store.aisleAt || {})[product.sec] = Date.now();
+  save();
+}
+
+// Corrections: the user says a product is in a different area in their store.
+export function moveProduct(productId, sectionId) {
+  if (sectionId) state.moved[productId] = sectionId;
+  else delete state.moved[productId];
+  save();
 }
 
 // ---- Shopping list --------------------------------------------------------
 
 // Returns false when the product is already on the list.
-export function addToList(productId, text) {
+export function addToList(productId, text, sec) {
   if (productId && isOnList(productId)) return false;
-  state.list.push({ id: newId(), productId: productId || null, text, done: false });
+  state.list.push({ id: newId(), productId: productId || null, sec: sec || null, text, done: false });
   save();
   return true;
 }

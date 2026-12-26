@@ -4,6 +4,7 @@ import * as store from "./store.js";
 import * as catalog from "./catalog.js";
 import * as views from "./views.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
+import { searchOnline } from "./online.js";
 
 const view = document.getElementById("view");
 const overlay = document.getElementById("overlay");
@@ -20,6 +21,7 @@ const ui = {
   locateMessage: "",    // what went wrong with the lookup, if anything
   here: null,           // last known position { lat, lon }
   nearby: null,         // shops found around `here`
+  online: null,         // brand-product search: { query, loading, error, items }
 };
 
 const TABS = ["find", "map", "list"];
@@ -156,6 +158,28 @@ async function locate() {
   refresh();
 }
 
+// Look up real brand products for the text in the search box.
+async function searchBrands() {
+  const query = ui.query.trim();
+  if (!navigator.onLine) {
+    ui.online = { query, error: "You are offline. Brand search needs a connection.", items: [] };
+    return refresh();
+  }
+  ui.online = { query, loading: true, items: [] };
+  refresh();
+  let result;
+  try {
+    result = { query, items: await searchOnline(query) };
+  } catch {
+    result = { query, error: "Brand search did not answer. Try again in a moment.", items: [] };
+  }
+  // Ignore the answer if the user has typed something else in the meantime.
+  if (ui.online?.query === query) {
+    ui.online = result;
+    refresh();
+  }
+}
+
 // If location is already allowed and you stand in a saved store, select it.
 async function selectStoreByPosition() {
   try {
@@ -215,6 +239,16 @@ const actions = {
   },
   speak: ({ text }) => speak(text),
 
+  // Brand products from the online database
+  "search-online": searchBrands,
+  "add-online"({ index }) {
+    const item = ui.online?.items[index];
+    if (!item) return;
+    store.addToList(null, item.brand ? `${item.name} (${item.brand})` : item.name, item.sec);
+    toast("Added to your list");
+    renderFrame();
+  },
+
   // Map: tapping the highlighted zone again (or "Show all") clears it.
   "pick-zone"({ id }) {
     ui.zone = id && id !== ui.zone ? id : null;
@@ -256,6 +290,30 @@ const actions = {
     store.setSectionAisle(id, aisle);
     aisleSaved(aisle);
   },
+  "confirm-spot"({ id }) {
+    const product = catalog.productById(id);
+    if (product) store.confirmSpot(product);
+    toast("Thanks, marked as checked today");
+    render();
+  },
+  // The product is no longer where it was saved.
+  "spot-gone"({ id }) {
+    if (store.activeStore()?.spots[id]) {
+      store.setSpot(id, "", "");
+      toast("Old aisle removed");
+    } else {
+      // Only the whole area has an aisle: offer to save this product's own.
+      toast("Save where this product is now");
+    }
+    ui.open.add("spot-panel");
+    render();
+  },
+  "undo-move"({ id }) {
+    store.moveProduct(id, null);
+    catalog.refreshCatalog();
+    toast("Back in its usual area");
+    render();
+  },
   "clear-spot"({ id }) {
     store.setSpot(id, "", "");
     ui.open.delete("spot-panel");
@@ -264,7 +322,7 @@ const actions = {
   },
   "delete-custom"({ id }) {
     store.deleteCustomProduct(id);
-    catalog.rebuildSearch();
+    catalog.refreshCatalog();
     toast("Product deleted");
     location.hash = "#find";
   },
@@ -329,11 +387,19 @@ const forms = {
     storeAdded(store.addStore(value("store-chain"), value("store-name"), ui.here));
     view.scrollTop = 0;
   },
+  move({ id }) {
+    store.moveProduct(id, value("move-sec"));
+    catalog.refreshCatalog();
+    ui.open.delete("wrong-panel");
+    toast("Moved. The app remembers this for you.");
+    render();
+    view.scrollTop = 0;
+  },
   custom() {
     const name = ui.query.trim();
     if (!name) return;
     const product = store.addCustomProduct(name, value("custom-sec"));
-    catalog.rebuildSearch();
+    catalog.refreshCatalog();
     ui.query = "";
     location.hash = "#p-" + product.id;
   },

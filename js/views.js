@@ -4,9 +4,9 @@
 // Each screen answers one question first and tucks the extras into
 // fold-out panels, so there is little to read while standing in an aisle.
 
-import { CHAINS, TRICKY_IDS, ZONES, IMPRINT } from "./data.js";
+import { CHAINS, TRICKY_IDS, ZONES, IMPRINT, OFFERS } from "./data.js";
 import { state, activeStore, knownSpot, isOnList, storeLabel } from "./store.js";
-import { sections, sectionOf, productById, productsIn, search } from "./catalog.js";
+import { sections, sectionById, sectionOf, productById, productsIn, search } from "./catalog.js";
 import { storeMap } from "./map.js";
 import { canLocate } from "./locate.js";
 
@@ -18,7 +18,44 @@ const canSpeak = "speechSynthesis" in window;
 const spotLabel = (spot) => (spot.aisle ? `Aisle ${esc(spot.aisle)}` : "Saved spot");
 const chip = (product) => `<a class="chip" href="#p-${product.id}">${esc(product.en)}</a>`;
 
+const DAY = 24 * 60 * 60 * 1000;
+const dateText = (time) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 // ---- Shared pieces ----------------------------------------------------------
+
+// Link to the chain's own page for this week's offers, which change weekly.
+function offersLink(store) {
+  const url = store && OFFERS[store.chain];
+  return url ? `<a class="more" href="${url}" target="_blank" rel="noopener">This week's offers at ${esc(store.chain)} ↗</a>` : "";
+}
+
+// Brand products from the online database (see online.js).
+function onlineBlock(ui, text) {
+  if (text.length < 3) return "";
+  const online = ui.online;
+  if (!online || online.query !== text) {
+    return `<button class="btn" data-action="search-online">Search brand products online</button>`;
+  }
+  if (online.loading) return `<p class="muted" role="status">Searching brand products…</p>`;
+  if (online.error) return `<p class="notice" role="status">${esc(online.error)}</p>`;
+  if (!online.items.length) return `<p class="muted" role="status">No brand product found that can be placed reliably.</p>`;
+  return `
+    <h2>Brand products</h2>
+    <ul class="rows">
+      ${online.items.map((item, i) => `
+        <li class="row">
+          <a class="row-main" href="#s-${item.sec}">
+            <span class="row-text">
+              <span class="row-name">${esc(item.name)}</span>
+              ${item.brand ? `<span class="row-sub">${esc(item.brand)}</span>` : ""}
+              <span class="row-where"><span class="row-sec" lang="de">${esc(sectionById(item.sec).de)}</span></span>
+            </span>
+          </a>
+          <button class="add" data-action="add-online" data-index="${i}" aria-label="Add to shopping list: ${esc(item.name)}">+</button>
+        </li>`).join("")}
+    </ul>
+    <p class="muted">Product data from Open Food Facts. The area is worked out from the food category.</p>`;
+}
 
 // The overhead aisle sign: the one thing to look for in the store.
 function signBoard(section) {
@@ -147,7 +184,7 @@ export function findResults(ui) {
   if (!text) return findStart(ui);
 
   const hits = search(text);
-  if (hits.length) return productList(hits);
+  if (hits.length) return `${productList(hits)}${onlineBlock(ui, text)}`;
 
   return `
     <div class="card">
@@ -157,6 +194,7 @@ export function findResults(ui) {
         <button class="btn" data-action="add-text" data-text="${esc(text)}">Add to my list anyway</button>
       </div>
     </div>
+    ${onlineBlock(ui, text)}
     ${panel(ui, "ask-panel", "Ask staff in German", askBody(text))}
     ${panel(ui, "custom-panel", "Found it in the store? Save it", `
       <form data-form="custom">
@@ -216,12 +254,37 @@ export function viewProduct(product, ui) {
   }
 
   // Regular visitors only need the aisle number, so it comes first.
+  // Shelves get rearranged, so a saved aisle shows its date and can be
+  // confirmed or dropped. After three months the app asks to check it.
+  const isOld = spot?.at && Date.now() - spot.at > 90 * DAY;
   const ownCard = spot ? `
     <div class="card own">
       <p class="eyebrow">${spot.exact ? "Your saved spot" : "Your aisle for this area"} · ${esc(storeLabel(store))}</p>
       <p class="own-aisle">${spotLabel(spot)}</p>
       ${spot.note ? `<p>${esc(spot.note)}</p>` : ""}
+      <p class="muted">${spot.at ? `Checked ${dateText(spot.at)}.` : ""}${isOld ? " Stores rearrange shelves. Is it still there?" : ""}</p>
+      <div class="actions">
+        ${isOld ? `<button class="btn" data-action="confirm-spot" data-id="${product.id}">Still right</button>` : ""}
+        <button class="btn btn-quiet" data-action="spot-gone" data-id="${product.id}">Not here any more</button>
+      </div>
     </div>` : "";
+
+  // Lets the user fix a product that sits in another area in their store.
+  const reportMail = IMPRINT.email
+    ? `mailto:${IMPRINT.email}?subject=${encodeURIComponent("ShelfScout correction: " + product.en)}`
+    : "";
+  const wrongBody = `
+    <form data-form="move" data-id="${product.id}">
+      <label for="move-sec">In my store this is in a different area</label>
+      <select id="move-sec">
+        ${sections.map((s) => `<option value="${s.id}" ${s.id === section.id ? "selected" : ""}>${esc(s.en)} (${esc(s.de)})</option>`).join("")}
+      </select>
+      <div class="actions">
+        <button class="btn btn-primary">Move it</button>
+        ${product.moved ? `<button type="button" class="btn" data-action="undo-move" data-id="${product.id}">Undo my change</button>` : ""}
+      </div>
+    </form>
+    ${reportMail ? `<p class="muted">Tell us, so it gets fixed for everyone: <a href="${reportMail}">${esc(IMPRINT.email)}</a></p>` : ""}`;
 
   const saveBody = store ? `
     <p class="muted">Which aisle in ${esc(storeLabel(store))}?</p>
@@ -248,14 +311,16 @@ export function viewProduct(product, ui) {
   return `${head}
     ${ownCard}
     ${signBoard(section)}
+    ${product.moved ? `<p class="muted">You moved this product to this area.</p>` : ""}
     ${mapCard(section)}
-    <div class="card tip"><p>${esc(product.tip || section.tip)}</p></div>
+    <div class="card tip"><p>${esc(product.moved ? section.tip : product.tip || section.tip)}</p></div>
     ${listButton}
     ${panel(ui, "spot-panel", own ? "Change your saved aisle" : "Found it? Save the aisle", saveBody)}
     ${panel(ui, "ask-panel", "Ask staff in German", askBody(product.de || product.en, product.en))}
     ${neighbours.length ? panel(ui, "also-panel", "Also in this area", `
       <div class="chips">${neighbours.map(chip).join("")}</div>
       <a class="more" href="#s-${section.id}">Everything in <span lang="de">${esc(section.de)}</span> ›</a>`) : ""}
+    ${product.custom ? "" : panel(ui, "wrong-panel", "Something wrong?", wrongBody)}
     ${product.custom ? `<button class="btn btn-quiet" data-action="delete-custom" data-id="${product.id}">Delete my product</button>` : ""}`;
 }
 
@@ -313,6 +378,7 @@ export function viewSection(section, ui) {
     ${signBoard(section)}
     ${mapCard(section)}
     <div class="card tip"><p>${esc(section.tip)}</p></div>
+    ${section.id === "nonfood" ? offersLink(store) : ""}
     ${store ? panel(ui, "spot-panel", aisle ? "Change the aisle of this area" : "Save the aisle of this area", `
       <p class="muted">Which aisle in ${esc(storeLabel(store))}? Every product here will then show it.</p>
       ${aisleButtons("pick-section-aisle", section.id, aisle)}
@@ -334,7 +400,7 @@ export function viewList() {
   const groups = new Map();
   for (const item of state.list) {
     const product = item.productId ? productById(item.productId) : null;
-    const section = product && !product.notSold ? sectionOf(product) : null;
+    const section = product ? (product.notSold ? null : sectionOf(product)) : sectionById(item.sec);
     const key = section ? section.stop : 999;
     if (!groups.has(key)) groups.set(key, { section, entries: [] });
     groups.get(key).entries.push({ item, product });
@@ -391,6 +457,7 @@ export function viewStores(ui) {
       <li class="card store ${isActive ? "is-active" : ""}">
         <h2>${esc(storeLabel(store))}</h2>
         <p class="muted">${saved} saved ${saved === 1 ? "aisle" : "aisles"}</p>
+        ${offersLink(store)}
         <div class="actions">
           ${isActive
             ? `<span class="pill pill-own">Shopping here</span>`
@@ -431,14 +498,18 @@ export function viewAbout(ui) {
     <a class="back" href="#${ui.lastTab}">‹ Back</a>
     <h1>About ShelfScout</h1>
     <div class="card">
-      <h2>What the app knows</h2>
-      <p>Areas, signs and tips describe a typical German grocery store. They are not measured in your branch. The aisles you save yourself are exact.</p>
+      <h2>How accurate is it?</h2>
+      <p><strong>Which area a product is in:</strong> reliable. Pizza is in the frozen area in every store.</p>
+      <p><strong>Where that area is in your branch:</strong> a typical layout. No German chain publishes shelf positions or live stock, so no app can show them.</p>
+      <p><strong>The aisles you save:</strong> exact for your store. They show their date, because stores rearrange shelves.</p>
+      <p><strong>Brand products:</strong> looked up in Open Food Facts, an open product database. Products that cannot be placed clearly are left out.</p>
     </div>
     <div class="card">
       <h2>Privacy</h2>
       <p>No account, no tracking, no adverts. Your stores, saved aisles and shopping list stay on this device.</p>
       <p>Your position is read only when you tap “Use my current location”. It is sent once to the OpenStreetMap Overpass service (overpass-api.de) to list nearby shops, and is saved with the store on this device.</p>
-      <p>Store data © OpenStreetMap contributors.</p>
+      <p>When you tap “Search brand products online”, the words you typed are sent to Open Food Facts (openfoodfacts.org).</p>
+      <p>Store data © OpenStreetMap contributors. Product data © Open Food Facts contributors.</p>
     </div>
     ${imprint.length ? `
       <div class="card">

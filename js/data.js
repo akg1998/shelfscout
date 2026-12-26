@@ -620,6 +620,22 @@ export const CHAINS = [
   "Norma", "tegut", "Globus", "Other",
 ];
 
+// Official weekly-offer page of each chain. Offers and special items change
+// every week, so the app links to the source instead of copying it.
+export const OFFERS = {
+  "Edeka": "https://www.edeka.de/angebote/",
+  "Rewe": "https://www.rewe.de/angebote/",
+  "Lidl": "https://www.lidl.de/c/online-prospekte/s10005610",
+  "Aldi Süd": "https://www.aldi-sued.de/angebote",
+  "Aldi Nord": "https://www.aldi-nord.de/angebote.html",
+  "Penny": "https://www.penny.de/angebote",
+  "Netto": "https://www.netto-online.de/",
+  "Kaufland": "https://filiale.kaufland.de/angebote/uebersicht.html",
+  "Norma": "https://www.norma-online.de/de/angebote/",
+  "tegut": "https://www.tegut.com/angebote-produkte/angebote.html",
+  "Globus": "https://www.globus.de/",
+};
+
 // Who runs the app. Shown on the About screen; needed for a public launch
 // in Germany (Impressum). Leave a field empty to hide it.
 export const IMPRINT = {

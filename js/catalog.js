@@ -15,14 +15,27 @@ const sectionMap = new Map(sections.map((section) => [section.id, section]));
 export const sectionById = (id) => sectionMap.get(id) || null;
 export const sectionOf = (product) => sectionMap.get(product.sec) || sectionMap.get("nonfood");
 
-export const allProducts = () => [...PRODUCTS, ...state.custom];
-export const productById = (id) => allProducts().find((product) => product.id === id) || null;
-export const productsIn = (sectionId) => allProducts().filter((product) => product.sec === sectionId);
-
-// The search index is rebuilt whenever the user adds or removes a product.
-let finder = createSearch(allProducts());
-export function rebuildSearch() {
-  finder = createSearch(allProducts());
+// All products, with the user's own corrections applied: a product they
+// moved to another area carries that area and the mark "moved".
+function buildProducts() {
+  return [...PRODUCTS, ...state.custom].map((product) => {
+    const movedTo = state.moved[product.id];
+    const isMoved = movedTo && movedTo !== product.sec && sectionMap.has(movedTo);
+    return isMoved ? { ...product, sec: movedTo, moved: true } : product;
+  });
 }
+
+let products = buildProducts();
+let finder = createSearch(products);
+
+// Call after the user adds, deletes or moves a product.
+export function refreshCatalog() {
+  products = buildProducts();
+  finder = createSearch(products);
+}
+
+export const allProducts = () => products;
+export const productById = (id) => products.find((product) => product.id === id) || null;
+export const productsIn = (sectionId) => products.filter((product) => product.sec === sectionId);
 export const search = (query) => finder.search(query);
 export const bestMatch = (query) => finder.bestMatch(query);
