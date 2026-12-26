@@ -141,15 +141,6 @@ function usualPlaceCard(section, store) {
     </div>`;
 }
 
-// Who confirmed an aisle: the user, or how many other shoppers.
-function whoPill(spot) {
-  if (!spot.shared) return `<span class="pill pill-own">${t("You", "Du")}</span>`;
-  const text = spot.votes >= 2
-    ? t(`${spot.votes} shoppers`, `${spot.votes} Personen`)
-    : t("Unconfirmed", "Unbestätigt"); // one report only
-  return `<span class="pill pill-shared">${text}</span>`;
-}
-
 // The second line under an area's sign word.
 const areaSub = (section) => (german ? section.signs.map(esc).join(" · ") : esc(section.en));
 
@@ -413,6 +404,7 @@ export function viewProduct(product, ui) {
 
   return `${head}
     ${ownCard}
+    ${spot?.aisle ? aroundAisle(store, spot.aisle) : ""}
     ${signBoard(section)}
     ${product.moved ? `<p class="muted">${t("You moved this product to this area.", "Du hast dieses Produkt in diesen Bereich verschoben.")}</p>` : ""}
     ${spot ? "" : usualPlaceCard(section, store)}
@@ -458,6 +450,86 @@ function areaRows(list) {
     </ul>`;
 }
 
+// ---- The store picture ------------------------------------------------------
+// A picture of one store, drawn only from the aisles confirmed there: one
+// lane per aisle, in number order, with the areas and products found in it.
+// So it is different for every store and shows nothing that nobody
+// confirmed. Numbers in between appear as dashed lanes to fill in.
+
+// Everything confirmed in a store, by aisle:
+// [{ aisle: "4", items: [{ href, label, isArea, spot }] }], aisle 2 before aisle 10.
+function storeLanes(store) {
+  const byAisle = new Map();
+  const put = (spot, item) => {
+    if (!byAisle.has(spot.aisle)) byAisle.set(spot.aisle, []);
+    byAisle.get(spot.aisle).push({ ...item, spot });
+  };
+  for (const section of sections) {
+    const spot = sectionAisle(store, section.id);
+    if (spot) put(spot, { href: "#s-" + section.id, label: section.de, isArea: true });
+  }
+  for (const product of allProducts()) {
+    const own = store.spots[product.id];
+    const spot = own?.aisle ? own : sharedSpot(store, "p:" + product.id);
+    if (spot?.aisle) put(spot, { href: "#p-" + product.id, label: product.name, isArea: false });
+  }
+  return [...byAisle]
+    .map(([aisle, items]) => ({ aisle, items }))
+    .sort((a, b) => a.aisle.localeCompare(b.aisle, undefined, { numeric: true }));
+}
+
+// The lanes with the unconfirmed numbers in between: when aisles 4 and 7
+// are known, the stretches 1–3 and 5–6 are added as open lanes.
+function withOpenLanes(lanes) {
+  const rows = [];
+  let expected = 1;
+  for (const lane of lanes) {
+    const number = /^\d{1,2}$/.test(lane.aisle) ? Number(lane.aisle) : 0;
+    if (number > expected) rows.push({ open: true, from: expected, to: number - 1 });
+    if (number) expected = Math.max(expected, number + 1);
+    rows.push(lane);
+  }
+  return rows;
+}
+
+// One area or product inside a lane. An area looks like its sign. A dashed
+// outline means: reported by one shopper only, not confirmed yet.
+function laneItem(item) {
+  const unsure = item.spot.shared && item.spot.votes < 2 ? "is-unsure" : "";
+  return item.isArea
+    ? `<a class="lane-sign ${unsure}" href="${item.href}" lang="de">${esc(item.label)}</a>`
+    : `<a class="chip ${unsure}" href="${item.href}">${esc(item.label)}</a>`;
+}
+
+// Draws the lanes. "here" is the aisle to highlight, if any.
+function lanePicture(rows, here = "") {
+  return `
+    <div class="lanes">
+      ${rows.map((lane) => lane.open ? `
+        <button class="lane is-open" data-action="fill-aisle" data-aisle="${lane.from}">
+          <span class="stop">${lane.from === lane.to ? lane.from : `${lane.from}–${lane.to}`}</span>
+          <span class="lane-items muted">${t("Not confirmed yet · tap to add what is here", "Noch nicht bestätigt · tippen und eintragen")}</span>
+        </button>` : `
+        <div class="lane ${lane.aisle === here ? "is-here" : ""}">
+          <span class="stop" aria-label="${aisleText(lane.aisle)}">${esc(lane.aisle)}</span>
+          <span class="lane-items">${lane.items.map(laneItem).join("")}</span>
+        </div>`).join("")}
+    </div>`;
+}
+
+// For a product page: the aisle of the product with the confirmed aisles
+// before and after it, so the user sees what they walk past.
+function aroundAisle(store, aisle) {
+  const lanes = storeLanes(store);
+  const at = lanes.findIndex((lane) => lane.aisle === aisle);
+  if (at < 0 || lanes.length < 2) return "";
+  const near = lanes.slice(Math.max(0, at - 1), at + 2).map((lane) => ({ ...lane, items: lane.items.slice(0, 5) }));
+  return `
+    <p class="eyebrow">${t("Around it in this store", "Drumherum in diesem Markt")}</p>
+    ${lanePicture(near, aisle)}
+    <a class="more" href="#aisles">${t("The whole store, aisle by aisle", "Der ganze Markt, Gang für Gang")} ›</a>`;
+}
+
 export function viewAisles(ui) {
   const store = activeStore();
   const why = t(
@@ -477,21 +549,20 @@ export function viewAisles(ui) {
       ${areaRows(sections)}`;
   }
 
-  // Everything confirmed in this store: whole areas and single products.
-  const places = [];
-  const open = [];
-  for (const section of sections) {
-    const spot = sectionAisle(store, section.id);
-    if (!spot) open.push(section);
-    else places.push({ spot, href: "#s-" + section.id, name: `<span class="row-sign" lang="de">${esc(section.de)}</span>`, sub: areaSub(section) });
-  }
-  for (const product of allProducts()) {
-    const own = store.spots[product.id];
-    const spot = own?.aisle ? own : sharedSpot(store, "p:" + product.id);
-    if (spot?.aisle) places.push({ spot, href: "#p-" + product.id, name: `<span class="row-name">${esc(product.name)}</span>`, sub: esc(sectionOf(product).de) });
-  }
-  // Aisle 2 before aisle 10, letters after numbers.
-  places.sort((a, b) => a.spot.aisle.localeCompare(b.spot.aisle, undefined, { numeric: true }));
+  const lanes = storeLanes(store);
+  const open = sections.filter((section) => !sectionAisle(store, section.id));
+
+  // "Standing in an aisle": say what is there. Areas without an aisle come first.
+  const known = sections.filter((section) => !open.includes(section));
+  const fillBody = `
+    <form data-form="fill">
+      <label for="fill-aisle">${t("Aisle number on the sign", "Gangnummer auf dem Schild")}</label>
+      <input id="fill-aisle" value="${esc(ui.fillAisle)}" placeholder="${t("e.g. 5", "z. B. 5")}" maxlength="12" autocomplete="off">
+      <label for="fill-sec">${t("What is in this aisle?", "Was steht in diesem Gang?")}</label>
+      <select id="fill-sec">${[...open, ...known].map((s) => `<option value="${s.id}">${sectionOption(s)}</option>`).join("")}</select>
+      ${shareNote(store)}
+      <button class="btn btn-primary">${t("Save", "Speichern")}</button>
+    </form>`;
 
   const noShared = SHARED_API && state.share && !store.osm;
   // Aisles of this store reach other shoppers, so inviting them is worth it.
@@ -502,27 +573,15 @@ export function viewAisles(ui) {
   return `
     <h1>${esc(storeLabel(store))}</h1>
     <p class="lead">${why}</p>
-    ${places.length ? `
-      <h2>${t("Confirmed in this store", "In diesem Markt bestätigt")}</h2>
-      <ul class="rows">
-        ${places.map((place) => `
-          <li class="row">
-            <a class="row-main" href="${place.href}">
-              <span class="stop" aria-label="${aisleText(place.spot.aisle)}">${esc(place.spot.aisle)}</span>
-              <span class="row-text">
-                ${place.name}
-                <span class="row-sub">${place.sub}</span>
-                <span class="row-where">${whoPill(place.spot)}</span>
-              </span>
-              <span class="row-arrow" aria-hidden="true">›</span>
-            </a>
-          </li>`).join("")}
-      </ul>
-      <p class="muted">${t("The yellow number is the aisle.", "Die gelbe Zahl ist der Gang.")}</p>` : `
+    ${lanes.length ? `
+      <h2>${t("This store, aisle by aisle", "Dieser Markt, Gang für Gang")}</h2>
+      ${lanePicture(withOpenLanes(lanes))}
+      <p class="muted">${t("Drawn from the aisles confirmed in this store, in number order. Not to scale. A dashed outline means one shopper reported it and nobody confirmed it yet.", "Gezeichnet aus den Gängen, die in diesem Markt bestätigt wurden, in Nummernfolge. Nicht maßstabsgetreu. Gestrichelt umrandet heißt: von einer Person gemeldet, noch nicht bestätigt.")}</p>` : `
       <div class="card">
         <h2>${t("No aisle confirmed in this store yet", "In diesem Markt ist noch kein Gang bestätigt")}</h2>
-        <p class="muted">${t("When you find a product, tap its aisle number. One tap, and you and the next shopper know where it is.", "Wenn du ein Produkt findest, tipp auf seine Gangnummer. Ein Tipp, und du und die Nächsten wissen, wo es steht.")}</p>
+        <p class="muted">${t("Add the first aisle below and this store gets its own picture, aisle by aisle.", "Trag unten den ersten Gang ein, dann bekommt dieser Markt sein eigenes Bild, Gang für Gang.")}</p>
       </div>`}
+    ${panel(ui, "fill-panel", t("Standing in an aisle? Add what is there", "Du stehst in einem Gang? Trag ein, was dort steht"), fillBody)}
     ${invite}
     ${noShared ? `<p class="notice">${t("This store was added without location, so it gets no aisles from other shoppers.", "Dieser Markt wurde ohne Standort hinzugefügt und bekommt deshalb keine Gänge von anderen.")} <a href="#stores">${t("Add it by location", "Per Standort hinzufügen")}</a></p>` : ""}
     ${open.length ? `

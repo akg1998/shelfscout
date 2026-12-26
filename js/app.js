@@ -27,6 +27,7 @@ const ui = {
   nearby: null,         // shops found around `here`
   online: null,         // brand-product search: { query, loading, error, items }
   canInstall: false,    // true while the browser offers to install the app
+  fillAisle: "",        // aisle number waiting in "Add what is there" on the Aisles tab
 };
 
 const TABS = ["find", "aisles", "list"];
@@ -114,6 +115,7 @@ function onNavigate() {
   if (product && !product.custom) count("product", route.id); // never the name of a user's own product
   ui.confirmDelete = null;
   ui.locateMessage = "";
+  ui.fillAisle = "";
   ui.open.clear();
   render();
   view.scrollTop = 0;
@@ -487,6 +489,15 @@ const actions = {
     render();
   },
 
+  // A dashed lane in the store picture was tapped: open "Add what is there"
+  // with that aisle number filled in.
+  "fill-aisle"({ aisle }) {
+    ui.fillAisle = aisle;
+    ui.open.add("fill-panel");
+    render();
+    document.getElementById("fill-panel")?.scrollIntoView({ block: "center" });
+  },
+
   // Saved aisles
   "pick-aisle"({ id, aisle }) {
     const note = store.activeStore()?.spots[id]?.note || "";
@@ -596,6 +607,18 @@ const forms = {
     // Only the aisle is shared, never the note. An emptied aisle is taken back.
     share("p:" + id, value("spot-aisle").trim() || null);
     aisleSaved(value("spot-aisle"));
+  },
+  // "Standing in an aisle? Add what is there" on the Aisles tab.
+  fill() {
+    const aisle = value("fill-aisle").trim();
+    if (!aisle) return toast(t("Type the aisle number first", "Gib zuerst die Gangnummer ein"));
+    const id = value("fill-sec");
+    store.setSectionAisle(id, aisle);
+    share("s:" + id, aisle);
+    count("aisle", "saved");
+    ui.fillAisle = aisle; // stays, so the next area of the same aisle is quick to add
+    toast(t(`Aisle ${aisle} saved`, `Gang ${aisle} gemerkt`));
+    render();
   },
   aisle({ id }) {
     store.setSectionAisle(id, value("aisle-input"));

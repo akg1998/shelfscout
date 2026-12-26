@@ -17,6 +17,7 @@ ShelfScout is a free web app. It needs no account, shows no adverts and is not a
 - **Tells you where to look.** Search for "yeast", "dates" or "Schmand" and see the store section, the German word on the sign, and where that section usually is.
 - **Explains the tricky ones.** Fresh yeast is in the dairy fridge next to the butter, not with the baking goods. About 120 products carry a tip like this.
 - **Knows your own store.** Every store is laid out differently, so the app never pretends to know an aisle. When you find a product, tap its aisle number. From then on you see it, and so does the next shopper in the same store.
+- **Draws your store, aisle by aisle.** The Aisles tab shows one lane per confirmed aisle with the areas and products found in it, so every store gets its own picture. Tap an aisle nobody has confirmed yet to add what is there.
 - **Keeps a shopping list** that is sorted by store section, or by aisle once the aisles in your store are known.
 - **Helps you ask.** English users get the German sentence to ask staff, and can show it large or hear it.
 - **Speaks English and German.** It follows the language of your phone; you can switch on the About screen.
