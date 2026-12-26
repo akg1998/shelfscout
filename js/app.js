@@ -6,6 +6,7 @@ import * as views from "./views.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
 import { searchOnline } from "./online.js";
 import * as shared from "./shared.js";
+import { t, lang, setLanguage } from "./lang.js";
 
 const view = document.getElementById("view");
 const overlay = document.getElementById("overlay");
@@ -27,6 +28,20 @@ const ui = {
 };
 
 const TABS = ["find", "map", "list"];
+const ADDED = t("Added to your list", "Auf deiner Liste");
+
+// The few texts that sit in index.html, outside the screens.
+function translateFrame() {
+  const set = (selector, text) => (document.querySelector(selector).textContent = text);
+  document.documentElement.lang = lang;
+  set(".store-chip-label", t("Shopping at", "Du bist bei"));
+  set("[data-tab='find'] .tab-text", t("Find", "Suchen"));
+  set("[data-tab='map'] .tab-text", t("Map", "Plan"));
+  set("[data-tab='list'] .tab-text", t("List", "Liste"));
+  set("#overlay button", t("Close", "Schließen"));
+  document.querySelector(".store-chip").setAttribute("aria-label", t("Choose your store", "Markt wählen"));
+  document.querySelector(".tabs").setAttribute("aria-label", t("Main", "Hauptmenü"));
+}
 
 // ---- Routing ----------------------------------------------------------------
 // The address after # picks the screen: #find, #map, #list, #stores, #about,
@@ -58,7 +73,7 @@ function render() {
 // Header chip, tab highlight and list counter.
 function renderFrame(route = currentRoute()) {
   const active = store.activeStore();
-  document.getElementById("store-chip").textContent = active ? store.storeLabel(active) : "Choose store";
+  document.getElementById("store-chip").textContent = active ? store.storeLabel(active) : t("Choose store", "Markt wählen");
 
   const open = store.state.list.filter((item) => !item.done).length;
   const badge = document.getElementById("list-count");
@@ -113,7 +128,7 @@ function speak(text) {
     speechSynthesis.cancel();
     speechSynthesis.speak(voice);
   } catch {
-    toast("This browser cannot read text aloud");
+    toast(t("This browser cannot read text aloud", "Dieser Browser kann nicht vorlesen"));
   }
 }
 
@@ -127,7 +142,7 @@ function showLarge(text) {
 function storeAdded(newStore) {
   ui.nearby = null;
   ui.locateMessage = "";
-  toast(`You are shopping at ${store.storeLabel(newStore)}`);
+  toast(t(`You are shopping at ${store.storeLabel(newStore)}`, `Du kaufst bei ${store.storeLabel(newStore)} ein`));
   render();
   fetchShared();
 }
@@ -168,7 +183,7 @@ function updateIntro() {
   const dots = intro.querySelectorAll(".dot");
   const step = introStep();
   dots.forEach((dot, i) => dot.classList.toggle("is-on", i === step));
-  document.getElementById("intro-next").textContent = step === dots.length - 1 ? "Start shopping" : "Next";
+  document.getElementById("intro-next").textContent = step === dots.length - 1 ? t("Start shopping", "Los geht's") : t("Next", "Weiter");
 }
 
 // Slide one card forward (+1) or back (-1). Past the last card it closes.
@@ -191,17 +206,20 @@ async function locate() {
     ui.here = await getPosition();
   } catch (error) {
     ui.locateMessage = error.code === 1
-      ? "Location is switched off for this app. Choose the chain instead."
-      : "Could not get your location. Choose the chain instead.";
+      ? t("Location is switched off for this app. Choose the chain instead.", "Der Standort ist für diese App ausgeschaltet. Wähl stattdessen die Kette.")
+      : t("Could not get your location. Choose the chain instead.", "Dein Standort ließ sich nicht ermitteln. Wähl stattdessen die Kette.");
   }
 
   if (ui.here && !ui.locateMessage) {
     try {
       ui.nearby = await nearbyStores(ui.here);
-      if (!ui.nearby.length) ui.locateMessage = "No supermarket found within 600 m. Choose the chain instead.";
+      if (!ui.nearby.length) ui.locateMessage = t("No supermarket found within 600 m. Choose the chain instead.", "Kein Supermarkt im Umkreis von 600 m gefunden. Wähl stattdessen die Kette.");
     } catch {
       // Weak signal inside the store is common: keep the position anyway.
-      ui.locateMessage = "Could not load the shop list (no signal?). Choose the chain; your position is saved with it.";
+      ui.locateMessage = t(
+        "Could not load the shop list (no signal?). Choose the chain; your position is saved with it.",
+        "Die Marktliste ließ sich nicht laden (kein Empfang?). Wähl die Kette; dein Standort wird mit gespeichert."
+      );
     }
   }
 
@@ -213,7 +231,7 @@ async function locate() {
 async function searchBrands() {
   const query = ui.query.trim();
   if (!navigator.onLine) {
-    ui.online = { query, error: "You are offline. Brand search needs a connection.", items: [] };
+    ui.online = { query, error: t("You are offline. Brand search needs a connection.", "Du bist offline. Die Markensuche braucht eine Verbindung."), items: [] };
     return refresh();
   }
   ui.online = { query, loading: true, items: [] };
@@ -222,7 +240,7 @@ async function searchBrands() {
   try {
     result = { query, items: await searchOnline(query) };
   } catch {
-    result = { query, error: "Brand search did not answer. Try again in a moment.", items: [] };
+    result = { query, error: t("Brand search did not answer. Try again in a moment.", "Die Markensuche antwortet nicht. Versuch es gleich noch einmal."), items: [] };
   }
   // Ignore the answer if the user has typed something else in the meantime.
   if (ui.online?.query === query) {
@@ -241,7 +259,7 @@ async function selectStoreByPosition() {
     const close = store.state.stores.find((entry) => entry.lat && distance(here, entry) < 200);
     if (close && close.id !== store.state.activeStoreId) {
       store.selectStore(close.id);
-      toast(`You are at ${store.storeLabel(close)}`);
+      toast(t(`You are at ${store.storeLabel(close)}`, `Du bist bei ${store.storeLabel(close)}`));
       refresh();
     }
   } catch {
@@ -257,16 +275,16 @@ const actions = {
     if (!product) return;
     if (store.isOnList(id)) {
       store.removeFromList(id);
-      toast("Removed from your list");
+      toast(t("Removed from your list", "Von der Liste entfernt"));
     } else {
-      store.addToList(id, product.en);
-      toast("Added to your list");
+      store.addToList(id, product.name);
+      toast(ADDED);
     }
     refresh();
   },
   "add-text"({ text }) {
     store.addToList(null, text);
-    toast("Added to your list");
+    toast(ADDED);
     refresh();
   },
   "toggle-done"({ id }) {
@@ -296,7 +314,7 @@ const actions = {
     const item = ui.online?.items[index];
     if (!item) return;
     store.addToList(null, item.brand ? `${item.name} (${item.brand})` : item.name, item.sec);
-    toast("Added to your list");
+    toast(ADDED);
     renderFrame();
   },
 
@@ -322,7 +340,7 @@ const actions = {
   },
   "toggle-share"() {
     shared.setSharing(!store.state.share);
-    toast(store.state.share ? "Sharing is on" : "Sharing is off");
+    toast(store.state.share ? t("Sharing is on", "Teilen ist an") : t("Sharing is off", "Teilen ist aus"));
     render();
     fetchShared();
   },
@@ -332,13 +350,18 @@ const actions = {
   "intro-close": closeIntro,
   "intro-next": () => moveIntro(1),
 
+  // Language buttons on the About screen. The app restarts in that language.
+  "set-language"({ lang: choice }) {
+    if (choice !== lang) setLanguage(choice);
+  },
+
   // An aisle reported by other shoppers: "Correct" saves it as yours and adds your vote.
   "agree-shared"({ item, aisle }) {
     const id = item.slice(2);
     if (item.startsWith("p:")) store.setSpot(id, aisle, "");
     else store.setSectionAisle(id, aisle);
     share(item, aisle);
-    toast("Thanks, confirmed");
+    toast(t("Thanks, confirmed", "Danke, bestätigt"));
     render();
   },
   // "Wrong": votes against it and hides it on this phone.
@@ -346,7 +369,7 @@ const actions = {
     share(item, "");
     store.forgetShared(store.activeStore(), item);
     ui.open.add("spot-panel");
-    toast("Thanks. Save the right aisle when you find it.");
+    toast(t("Thanks. Save the right aisle when you find it.", "Danke. Merk dir den richtigen Gang, wenn du ihn findest."));
     render();
   },
   "delete-store"({ id }) {
@@ -354,7 +377,7 @@ const actions = {
     if (ui.confirmDelete === id) {
       store.deleteStore(id);
       ui.confirmDelete = null;
-      toast("Store deleted");
+      toast(t("Store deleted", "Markt gelöscht"));
     } else {
       ui.confirmDelete = id;
     }
@@ -381,7 +404,7 @@ const actions = {
     const active = store.activeStore();
     if (active.spots[id]?.aisle) share("p:" + id, active.spots[id].aisle);
     else if (active.aisles[product.sec]) share("s:" + product.sec, active.aisles[product.sec]);
-    toast("Thanks, marked as checked today");
+    toast(t("Thanks, marked as checked today", "Danke, als heute geprüft markiert"));
     render();
   },
   // The product is no longer where it was saved.
@@ -389,10 +412,10 @@ const actions = {
     share("p:" + id, ""); // tells other shoppers it is no longer there
     if (store.activeStore()?.spots[id]) {
       store.setSpot(id, "", "");
-      toast("Old aisle removed");
+      toast(t("Old aisle removed", "Alter Gang entfernt"));
     } else {
       // Only the whole area has an aisle: offer to save this product's own.
-      toast("Save where this product is now");
+      toast(t("Save where this product is now", "Merk dir, wo das Produkt jetzt steht"));
     }
     ui.open.add("spot-panel");
     render();
@@ -400,27 +423,27 @@ const actions = {
   "undo-move"({ id }) {
     store.moveProduct(id, null);
     catalog.refreshCatalog();
-    toast("Back in its usual area");
+    toast(t("Back in its usual area", "Wieder im üblichen Bereich"));
     render();
   },
   "clear-spot"({ id }) {
     store.setSpot(id, "", "");
     share("p:" + id, null); // takes the report back
     ui.open.delete("spot-panel");
-    toast("Aisle forgotten");
+    toast(t("Aisle forgotten", "Gang vergessen"));
     render();
   },
   "delete-custom"({ id }) {
     store.deleteCustomProduct(id);
     catalog.refreshCatalog();
-    toast("Product deleted");
+    toast(t("Product deleted", "Produkt gelöscht"));
     location.hash = "#find";
   },
 };
 
 function aisleSaved(aisle) {
   ui.open.delete("spot-panel");
-  toast(aisle.trim() ? `Aisle ${aisle.trim()} saved` : "Saved");
+  toast(aisle.trim() ? t(`Aisle ${aisle.trim()} saved`, `Gang ${aisle.trim()} gemerkt`) : t("Saved", "Gespeichert"));
   render();
   view.scrollTop = 0;
 }
@@ -466,7 +489,7 @@ const forms = {
     if (!text) return;
     const match = catalog.bestMatch(text);
     const added = store.addToList(match?.id, text);
-    if (!added) toast(`${match.en} is already on your list`);
+    if (!added) toast(t(`${match.name} is already on your list`, `${match.name} steht schon auf deiner Liste`));
     render();
     document.getElementById("list-input").focus();
   },
@@ -489,7 +512,7 @@ const forms = {
     store.moveProduct(id, value("move-sec"));
     catalog.refreshCatalog();
     ui.open.delete("wrong-panel");
-    toast("Moved. The app remembers this for you.");
+    toast(t("Moved. The app remembers this for you.", "Verschoben. Die App merkt sich das für dich."));
     render();
     view.scrollTop = 0;
   },
@@ -518,6 +541,7 @@ document.addEventListener("input", (event) => {
 
 // ---- Start ------------------------------------------------------------------
 
+translateFrame();
 window.addEventListener("hashchange", onNavigate);
 onNavigate();
 if (!store.state.seenIntro) openIntro();

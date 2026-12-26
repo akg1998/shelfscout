@@ -1,13 +1,28 @@
-// Read access to sections and products (built-in ones plus the user's own).
+// Read access to zones, sections and products (built-in ones plus the user's
+// own), with their names and tips in the app's language.
 
 import { SECTIONS, PRODUCTS, ZONES } from "./data.js";
+import { SECTION_TIPS, ZONE_TEXTS, PRODUCT_TIPS, NOT_SOLD } from "./data-de.js";
+import { german } from "./lang.js";
 import { state } from "./store.js";
 import { createSearch } from "./search.js";
 
+// Map zones with their label and sentence in the app's language.
+export const zones = ZONES.map((zone) => (german ? { ...zone, ...ZONE_TEXTS[zone.id] } : zone));
+
 // Sections with their stop number (walking order) and map zone added.
+//   name = what the app calls the section: the German sign word in German,
+//          the English description in English
 export const sections = SECTIONS.map((section, i) => {
-  const zone = ZONES.find((entry) => entry.ids.includes(section.id));
-  return { ...section, stop: i + 1, zoneId: zone.id, zone: zone.text };
+  const zone = zones.find((entry) => entry.ids.includes(section.id));
+  return {
+    ...section,
+    stop: i + 1,
+    zoneId: zone.id,
+    zone: zone.text,
+    name: german ? section.de : section.en,
+    tip: german ? SECTION_TIPS[section.id] : section.tip,
+  };
 });
 
 const sectionMap = new Map(sections.map((section) => [section.id, section]));
@@ -15,13 +30,25 @@ const sectionMap = new Map(sections.map((section) => [section.id, section]));
 export const sectionById = (id) => sectionMap.get(id) || null;
 export const sectionOf = (product) => sectionMap.get(product.sec) || sectionMap.get("nonfood");
 
+// A product with its name and tip in the app's language. In German a product
+// without a German tip shows the tip of its section, never an English one.
+function localize(product) {
+  if (!german) return { ...product, name: product.en };
+  return {
+    ...product,
+    name: product.de || product.en,
+    tip: PRODUCT_TIPS[product.id] || "",
+    notSold: product.notSold ? NOT_SOLD[product.id] || product.notSold : undefined,
+  };
+}
+
 // All products, with the user's own corrections applied: a product they
 // moved to another area carries that area and the mark "moved".
 function buildProducts() {
   return [...PRODUCTS, ...state.custom].map((product) => {
     const movedTo = state.moved[product.id];
     const isMoved = movedTo && movedTo !== product.sec && sectionMap.has(movedTo);
-    return isMoved ? { ...product, sec: movedTo, moved: true } : product;
+    return localize(isMoved ? { ...product, sec: movedTo, moved: true } : product);
   });
 }
 

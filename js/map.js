@@ -1,7 +1,8 @@
 // The store map: a floor plan of a typical German grocery store, drawn as SVG.
 // It highlights one zone and draws the walk from the entrance to it.
 
-import { ZONES } from "./data.js";
+import { zones } from "./catalog.js";
+import { t } from "./lang.js";
 
 // Where each zone sits on a 340 x 300 grid: [x, y, width, height].
 const SHAPES = {
@@ -29,7 +30,7 @@ function anchor(zoneId) {
 export function storeMap(targetId, interactive = false) {
   // Drawn in three layers so the walking line never hides a label:
   // zone boxes at the bottom, the line above them, the labels on top.
-  const boxes = ZONES.map((zone) => {
+  const boxes = zones.map((zone) => {
     const [x, y, w, h] = SHAPES[zone.id];
     const isTarget = zone.id === targetId;
     const button = interactive
@@ -38,7 +39,7 @@ export function storeMap(targetId, interactive = false) {
     return `<rect class="zone ${isTarget ? "is-target" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="5" ${button}/>`;
   });
 
-  const labels = ZONES.map((zone) => {
+  const labels = zones.map((zone) => {
     const [x, y, w] = SHAPES[zone.id];
     const lines = zone.label
       .split("\n")
@@ -50,9 +51,9 @@ export function storeMap(targetId, interactive = false) {
   // Walking line: entrance, then every zone on the way, then the target.
   // The middle-aisle specials are skipped unless they are the target.
   let walk = "";
-  const targetIndex = ZONES.findIndex((zone) => zone.id === targetId);
+  const targetIndex = zones.findIndex((zone) => zone.id === targetId);
   if (targetIndex > 0) {
-    const points = ZONES.slice(0, targetIndex + 1)
+    const points = zones.slice(0, targetIndex + 1)
       .filter((zone, i) => zone.id !== "specials" || i === targetIndex)
       .map((zone) => anchor(zone.id).join(","));
     const [px, py] = anchor(targetId);
@@ -62,8 +63,10 @@ export function storeMap(targetId, interactive = false) {
       <circle class="map-pin" cx="${px}" cy="${py}" r="6"/>`;
   }
 
-  const target = ZONES[targetIndex];
-  const title = target ? `Store map. Highlighted: ${target.text}.` : "Map of a typical German grocery store.";
+  const target = zones[targetIndex];
+  const title = target
+    ? t(`Store map. Highlighted: ${target.text}.`, `Marktplan. Markiert: ${target.text}.`)
+    : t("Map of a typical German grocery store.", "Plan eines typischen deutschen Supermarkts.");
 
   return `
     <svg class="map" viewBox="0 0 340 300" ${interactive ? `role="group"` : `role="img"`} aria-label="${title}">
@@ -71,6 +74,6 @@ export function storeMap(targetId, interactive = false) {
       ${boxes.join("")}
       ${walk}
       ${labels.join("")}
-      <text class="map-exit" x="156" y="282">Exit</text>
+      <text class="map-exit" x="156" y="282">${t("Exit", "Ausgang")}</text>
     </svg>`;
 }

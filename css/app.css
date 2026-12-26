@@ -409,6 +409,15 @@ input:not([type="checkbox"]):not([type="search"]), select {
 .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width 0.2s, background 0.2s; }
 .dot.is-on { width: 24px; background: var(--ink); }
 
+/* The two taps for "Add to Home Screen" on the iPhone tutorial card. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.step {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  background: var(--shelf); border: 1px solid var(--line); border-radius: var(--radius);
+  font-size: 18px; font-weight: 600;
+}
+.step svg { flex: none; width: 28px; height: 28px; margin-left: auto; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 /* Stand-ins for a text box and a tick box inside the tutorial pictures. */
 .fake-input {
   display: flex; align-items: center; height: 50px; margin-top: 8px; padding: 0 14px; border-radius: 6px;

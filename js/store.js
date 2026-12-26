@@ -1,6 +1,8 @@
 // Everything the user saves (their stores, the spots they found, the shopping
 // list) is kept on the device in localStorage. No account, no server.
 
+import { t } from "./lang.js";
+
 const KEY = "shelfscout.v1";
 
 const EMPTY = {
@@ -70,7 +72,8 @@ export function deleteStore(id) {
 }
 
 export function storeLabel(store) {
-  return store.name ? `${store.chain} ${store.name}` : store.chain;
+  const chain = store.chain === "Other" ? t("Other", "Anderer Markt") : store.chain;
+  return store.name ? `${chain} ${store.name}` : chain;
 }
 
 // Aisle number of a whole section in the active store ("Frozen is aisle 9").
