@@ -242,7 +242,7 @@ async function searchBrands() {
   refresh();
   let result;
   try {
-    result = { query, items: await searchOnline(query) };
+    result = { query, items: await searchOnline(query, store.activeStore()?.chain) };
   } catch {
     result = { query, error: t("Brand search did not answer. Try again in a moment.", "Die Markensuche antwortet nicht. Versuch es gleich noch einmal."), items: [] };
   }

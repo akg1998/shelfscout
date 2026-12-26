@@ -81,6 +81,7 @@ function offersLink(store) {
 function onlineBlock(ui, text) {
   if (text.length < 3) return "";
   const online = ui.online;
+  const chain = activeStore()?.chain !== "Other" ? activeStore()?.chain : "";
   if (!online || online.query !== text) {
     return `<button class="btn" data-action="search-online">${t("Search brand products online", "Markenprodukte online suchen")}</button>`;
   }
@@ -98,13 +99,16 @@ function onlineBlock(ui, text) {
             <span class="row-text">
               <span class="row-name">${esc(item.name)}</span>
               ${item.brand ? `<span class="row-sub">${esc(item.brand)}</span>` : ""}
-              <span class="row-where"><span class="row-sec" lang="de">${esc(sectionById(item.sec).de)}</span></span>
+              <span class="row-where">
+                ${item.listed ? `<span class="pill pill-shared">${t(`Seen at ${esc(chain)}`, `Bei ${esc(chain)} gesehen`)}</span>` : ""}
+                <span class="row-sec" lang="de">${esc(sectionById(item.sec).de)}</span>
+              </span>
             </span>
           </a>
           <button class="add" data-action="add-online" data-index="${i}" aria-label="${t("Add to shopping list", "Auf die Einkaufsliste")}: ${esc(item.name)}">+</button>
         </li>`).join("")}
     </ul>
-    <p class="muted">${t("Product data from Open Food Facts. The area is worked out from the food category.", "Produktdaten von Open Food Facts. Der Bereich ergibt sich aus der Produktkategorie.")}</p>`;
+    <p class="muted">${t("Product data from Open Food Facts. The area is worked out from the food category.", "Produktdaten von Open Food Facts. Der Bereich ergibt sich aus der Produktkategorie.")}${chain ? " " + t(`“Seen at ${esc(chain)}” means a volunteer recorded the product there. A product without that mark may be sold there too.`, `„Bei ${esc(chain)} gesehen“ heißt: Freiwillige haben das Produkt dort eingetragen. Ein Produkt ohne diese Marke kann es dort trotzdem geben.`) : ""}</p>`;
 }
 
 // The overhead aisle sign: the one thing to look for in the store.
@@ -232,6 +236,7 @@ function productRow(product) {
         <span class="row-text">
           <span class="row-name">${esc(product.name)}</span>
           ${sub ? `<span class="row-sub" lang="de">${esc(sub)}</span>` : ""}
+          ${product.via ? `<span class="row-sub">${t("Includes", "Dazu gehört")}: ${esc(product.via)}</span>` : ""}
           <span class="row-where">${where}</span>
         </span>
       </a>

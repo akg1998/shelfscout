@@ -148,6 +148,26 @@ export const PRODUCT_TIPS = {
   "gift-cards": "An einem Ständer vor oder an der Kasse. Die Karte wird beim Bezahlen aktiviert.",
   "phone-top-up": "Frag an der Kasse. Der Code steht auf einem separaten Bon.",
   "carrier-bags": "Sie hängen unter oder neben dem Kassenband; leg eine mit aufs Band.",
+
+  // Added with the gap check of December 2026
+  "dates": "Schachteln mit Medjool- oder Deglet-Nour-Datteln stehen in der Obstabteilung, oft bei Nüssen und Trockenfrüchten. Günstige Beutel gibt es auch bei den Backzutaten oder den Knabbereien.",
+  "cherries": "Frisch nur im Frühsommer (Juni und Juli). Schattenmorellen im Glas stehen das ganze Jahr bei den Obstkonserven.",
+  "beetroot": "Rohe Rote Bete liegt beim Wurzelgemüse. Die vorgekochte, vakuumverpackte liegt in der kleinen Kühlung der Obst- und Gemüseabteilung oder im Gemüseregal.",
+  "soup-greens": "Ein Bund aus Möhre, Lauch, Sellerie und Petersilie für Brühe, als eine Packung verkauft.",
+  "bean-sprouts": "In der kleinen Kühlung der Obst- und Gemüseabteilung. Sprossen im Glas stehen im Asia-Regal.",
+  "okra": "In deutschen Supermärkten selten. Versuch es im türkischen, indischen oder Asia-Laden oder in der Tiefkühlung großer Märkte.",
+  "sponge-flan-base": "Fertige Böden stehen bei den Backzutaten oder beim abgepackten Kuchen.",
+  "gravy-sauce-mixes": "Tütchen und Dosen bei den Suppen und der Brühe.",
+  "horseradish": "Kleine Gläser oder Tuben, beim Senf oder im Kühlregal beim Räucherfisch.",
+  "organic-products": "In den meisten Märkten steht die Bio-Variante neben dem normalen Produkt; achte auf das grüne Bio-Siegel. Größere Supermärkte haben zusätzlich ein eigenes Bio-Regal.",
+  "milk-drinks": "Im Kühlregal. Haltbare Schokomilch in kleinen Packungen steht bei der H-Milch.",
+  "duck-goose": "Meist tiefgekühlt, frisch vor allem zur Weihnachtszeit.",
+  "liver-offal": "Nicht immer vorrätig; frag an der Bedientheke.",
+  "broom-mop-bucket": "Eine kleine Auswahl bei den Putzmitteln; mehr gibt es zeitweise bei der Aktionsware.",
+  "make-up-nail-care": "Nur eine kleine Auswahl. Drogeriemärkte (dm, Rossmann) haben deutlich mehr.",
+  "contact-lens-solution": "Im Supermarkt selten. Drogeriemärkte (dm, Rossmann) und Optiker führen sie.",
+  "baby-bottles-dummies-baby-oil": "Nur eine kleine Auswahl. Drogeriemärkte (dm, Rossmann) haben deutlich mehr.",
+  "stamps": "Frag an der Kasse oder am Serviceschalter; nicht jeder Markt verkauft sie.",
 };
 
 // Products that supermarkets do not sell at all, by product id.

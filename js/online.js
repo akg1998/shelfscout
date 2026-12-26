@@ -7,6 +7,14 @@
 
 const SEARCH_URL = "https://search.openfoodfacts.org/search";
 
+// Open Food Facts also records in which shops volunteers saw a product. That
+// record is far from complete, so it is used to put products of the user's
+// chain first, never to hide the others. Chain name -> shop word in the database.
+const STORE_WORDS = {
+  "Edeka": "edeka", "Rewe": "rewe", "Lidl": "lidl", "Aldi Süd": "aldi", "Aldi Nord": "aldi", "Penny": "penny",
+  "Netto": "netto", "Kaufland": "kaufland", "Norma": "norma", "tegut": "tegut", "Globus": "globus",
+};
+
 // Open Food Facts category -> store area. Checked from top to bottom, first
 // hit wins, so the specific rules (frozen, canned) stand above general ones.
 // A rule with null means "too unclear, do not show". The rules were checked
@@ -31,6 +39,9 @@ const RULES = [
   ["breakfast", ["breakfast-cereals", "mueslis", "jams", "honeys", "sweet-spreads", "hazelnut-spreads", "chocolate-spreads", "peanut-butters", "cereal-bars", "porridge", "rolled-oats", "rolled-flakes", "cereal-flakes"]],
   ["sweets", ["chocolates", "candies", "confectioneries", "biscuits", "biscuits-and-cakes", "cakes", "chocolate-candies", "gummi-candies", "wafers", "bonbons", "marzipan"]],
   ["checkout", ["chewing-gum"]],
+  // Dates are tagged as dried fruit, but stores sell them in the fruit section
+  // (same place as the built-in "Dates"), so they stand above the snacks rule.
+  ["produce", ["dates", "medjool-dates", "deglet-nour-dates", "pitted-dates"]],
   // Peanuts are tagged as legumes, so snacks must stand above pasta and pulses.
   ["snacks", ["salty-snacks", "crisps", "chips-and-fries", "nuts", "peanuts", "dried-fruits", "crackers", "appetizers", "popcorn", "rice-cakes", "puffed-rice-cakes", "puffed-cereal-cakes", "nuts-and-their-products"]],
   ["bakery", ["breads", "viennoiseries", "pastries", "crispbreads", "toasts", "buns", "pretzels"]],
@@ -55,10 +66,10 @@ export function areaFor(categories) {
   return null;
 }
 
-// Real products matching `query`: [{ id, name, brand, sec }]
-export async function searchOnline(query) {
+// One request to the database: real products sold in Germany that match `text`.
+async function fetchProducts(text) {
   const params = new URLSearchParams({
-    q: `${query} countries:"en:germany"`,
+    q: `${text} countries:"en:germany"`,
     page_size: "24",
     fields: "code,product_name,brands,categories",
     langs: "de,en",
@@ -82,5 +93,19 @@ export async function searchOnline(query) {
     seen.add(key);
     products.push({ id: hit.code, name, brand, sec });
   }
-  return products.slice(0, 10);
+  return products;
+}
+
+// Real products matching `query`: [{ id, name, brand, sec, listed }].
+// listed = true when the database records the product for the user's chain;
+// those come first.
+export async function searchOnline(query, chain) {
+  const word = STORE_WORDS[chain];
+  const [inChain, all] = await Promise.all([
+    word ? fetchProducts(`${query} stores:"${word}"`).catch(() => []) : [],
+    fetchProducts(query),
+  ]);
+  const listedIds = new Set(inChain.map((product) => product.id));
+  const rest = all.filter((product) => !listedIds.has(product.id));
+  return [...inChain.map((product) => ({ ...product, listed: true })), ...rest].slice(0, 10);
 }

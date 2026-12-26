@@ -169,7 +169,7 @@ const CATALOGUE = {
   produce: [
     { en: "Apples", de: "Äpfel", aka: "apfel" },
     { en: "Bananas", de: "Bananen" },
-    { en: "Oranges", de: "Orangen", aka: "apfelsinen, mandarinen, clementinen, mandarins" },
+    { en: "Oranges", de: "Orangen", aka: "apfelsinen, mandarinen, clementinen, clementines, mandarins, satsumas, tangerines" },
     { en: "Lemons", de: "Zitronen", aka: "lemon, zitrone" },
     { en: "Limes", de: "Limetten" },
     { en: "Grapes", de: "Weintrauben", aka: "trauben" },
@@ -186,7 +186,7 @@ const CATALOGUE = {
     { en: "Cucumber", de: "Gurke", aka: "salatgurke" },
     { en: "Potatoes", de: "Kartoffeln", aka: "potato, aloo, festkochend, mehlig", tip: "Bags say festkochend (firm, for salads and frying) or mehlig kochend (floury, for mash)." },
     { en: "Sweet potatoes", de: "Süßkartoffeln" },
-    { en: "Onions", de: "Zwiebeln", aka: "onion, pyaz, rote zwiebeln, red onions" },
+    { en: "Onions", de: "Zwiebeln", aka: "onion, pyaz, rote zwiebeln, red onions, schalotten, shallots" },
     { en: "Garlic", de: "Knoblauch" },
     { en: "Ginger", de: "Ingwer", aka: "adrak", tip: "Loose roots in a small crate near garlic and chillies." },
     { en: "Carrots", de: "Karotten", aka: "möhren, mohrrüben, carrot" },
@@ -210,6 +210,32 @@ const CATALOGUE = {
     { en: "Asparagus", de: "Spargel", tip: "Seasonal: white asparagus from April to late June, often at its own stand near the entrance." },
     { en: "Fresh herbs", de: "Frische Kräuter", aka: "basil, basilikum, parsley, petersilie, coriander, koriander, cilantro, dhania, mint, minze, dill, schnittlauch, chives", tip: "Potted herbs stand at the edge of the produce area; cut herbs are in its small fridge." },
     { en: "Smoothies & cut fruit", de: "Smoothies", aka: "smoothie, obstsalat, fruit cup, frischer saft", tip: "In the small fridge inside the produce area." },
+    { en: "Dates", de: "Datteln", aka: "date, medjool, medjoul, deglet nour, khajoor, fresh dates, getrocknete datteln", tip: "Boxes of Medjool or Deglet Nour dates stand in the fruit section, often beside the nuts and dried fruit. Cheaper bags are also with the baking ingredients or the snacks." },
+    { en: "Figs", de: "Feigen", aka: "fig, fresh figs, frische feigen, anjeer" },
+    { en: "Pomegranate", de: "Granatapfel", aka: "anar, granatapfelkerne, pomegranate seeds" },
+    { en: "Plums", de: "Pflaumen", aka: "plum, zwetschgen, zwetschen, mirabellen, damsons" },
+    { en: "Cherries", de: "Kirschen", aka: "cherry, süßkirschen, sauerkirschen", tip: "Fresh only in early summer (June and July). Jars of sour cherries (Schattenmorellen) stand with the canned fruit all year." },
+    { en: "Peaches & nectarines", de: "Pfirsiche & Nektarinen", aka: "peach, nectarine, pfirsich, nektarine, plattpfirsich, flat peach" },
+    { en: "Apricots", de: "Aprikosen", aka: "apricot, marillen" },
+    { en: "Melon", de: "Melone", aka: "honeydew, honeydew melon, honigmelone, cantaloupe, galiamelone, netzmelone, charentais" },
+    { en: "Grapefruit", de: "Grapefruit", aka: "pampelmuse, pomelo" },
+    { en: "Blackberries & currants", de: "Brombeeren & Johannisbeeren", aka: "blackberry, currants, redcurrants, stachelbeeren, gooseberries" },
+    { en: "Papaya, passion fruit & kaki", de: "Exotische Früchte", aka: "papaya, passion fruit, maracuja, kaki, sharon, persimmon, physalis, litschi, lychee, kokosnuss, whole coconut, drachenfrucht, dragon fruit" },
+    { en: "Rhubarb", de: "Rhabarber" },
+    { en: "Beetroot", de: "Rote Bete", aka: "rote beete, beet, beets, vorgekochte rote bete, chukandar", tip: "Raw beetroot is with the root vegetables. The cooked, vacuum-packed kind lies in the small fridge of the produce area or on the vegetable shelf." },
+    { en: "Radishes", de: "Radieschen", aka: "radish, rettich, mooli, daikon, white radish" },
+    { en: "Kohlrabi", de: "Kohlrabi" },
+    { en: "Fennel", de: "Fenchel" },
+    { en: "Corn on the cob", de: "Maiskolben", aka: "zuckermais, fresh sweetcorn, bhutta" },
+    { en: "Brussels sprouts", de: "Rosenkohl", aka: "sprouts" },
+    { en: "Red cabbage", de: "Rotkohl", aka: "blaukraut, rotkraut" },
+    { en: "Savoy cabbage & kale", de: "Wirsing & Grünkohl", aka: "savoy, kale, wirsingkohl" },
+    { en: "Sugar snap peas", de: "Zuckerschoten", aka: "sugar snap, mangetout, kaiserschoten, fresh peas, erbsen frisch" },
+    { en: "Parsnips & celeriac", de: "Pastinaken & Knollensellerie", aka: "parsnip, celeriac, sellerieknolle, steckrüben, swede, turnip, petersilienwurzel, schwarzwurzel" },
+    { en: "Soup greens", de: "Suppengrün", aka: "suppengemüse, soup vegetables", tip: "A bundle of carrot, leek, celeriac and parsley for making stock, sold as one pack." },
+    { en: "Bean sprouts", de: "Sprossen", aka: "sprouts, mungbohnensprossen, sojasprossen, kresse, cress", tip: "In the small fridge of the produce area. Jars of bean sprouts are on the Asia shelf." },
+    { en: "Pak choi", de: "Pak Choi", aka: "bok choy, pak choy" },
+    { en: "Okra", de: "Okra", aka: "okraschoten, bhindi, ladyfinger, lady fingers", tip: "Rare in German supermarkets. Try a Turkish, Indian or Asian grocer, or the frozen section of a large store." },
   ],
 
   bakery: [
@@ -220,12 +246,13 @@ const CATALOGUE = {
     { en: "Toast bread", de: "Toastbrot", aka: "sandwich bread, white bread, buttertoast, sliced bread, weißbrot", tip: "On the packaged bread shelf, not at the bake station." },
     { en: "Whole-grain bread", de: "Vollkornbrot", aka: "wholemeal, brown bread, schnittbrot, pumpernickel" },
     { en: "Baguette", de: "Baguette", aka: "ciabatta" },
-    { en: "Burger buns", de: "Burger Brötchen", aka: "hamburger buns, hot dog buns, hot dog brötchen" },
+    { en: "Burger buns", de: "Burger Brötchen", aka: "hamburger buns, hot dog buns, hot dog brötchen, bagels, brioche buns" },
     { en: "Flatbread", de: "Fladenbrot", aka: "pita, pide, turkish bread, pitabrot" },
     { en: "Bake-at-home rolls", de: "Aufbackbrötchen", aka: "part-baked, bake off, aufbacken", tip: "Unrefrigerated bags on the packaged bread shelf. There are frozen ones too." },
-    { en: "Crispbread", de: "Knäckebrot", aka: "knäcke, wasa, zwieback, rusk" },
-    { en: "Packaged cake", de: "Kuchen", aka: "cake, marmorkuchen, fertigkuchen, muffins, sandkuchen" },
+    { en: "Crispbread", de: "Knäckebrot", aka: "knäcke, wasa, zwieback, rusk, rusks" },
+    { en: "Packaged cake", de: "Kuchen", aka: "cake, marmorkuchen, fertigkuchen, muffins, sandkuchen, stuten, rosinenbrot, rosinenstuten, hefezopf, raisin bread" },
     { en: "Doughnuts", de: "Berliner", aka: "donut, doughnut, krapfen, donuts" },
+    { en: "Waffles & pancakes", de: "Waffeln & Pfannkuchen", aka: "waffles, pancakes, eierkuchen, crêpes, crepes, frischei-waffeln" },
   ],
 
   breakfast: [
@@ -241,13 +268,13 @@ const CATALOGUE = {
   ],
 
   coffee: [
-    { en: "Ground coffee", de: "Gemahlener Kaffee", aka: "kaffee, filterkaffee, coffee, coffee powder" },
+    { en: "Ground coffee", de: "Gemahlener Kaffee", aka: "kaffee, filterkaffee, coffee, coffee powder, decaf, decaffeinated, entkoffeiniert" },
     { en: "Coffee beans", de: "Kaffeebohnen", aka: "ganze bohne, espresso beans, whole beans" },
     { en: "Instant coffee", de: "Löslicher Kaffee", aka: "instantkaffee, nescafe, cappuccino pulver" },
     { en: "Coffee capsules & pads", de: "Kaffeekapseln & Pads", aka: "nespresso, kapseln, senseo, kaffeepads, dolce gusto, tassimo" },
     { en: "Coffee filters", de: "Kaffeefilter", aka: "filtertüten, filter paper, melitta" },
     { en: "Black tea", de: "Schwarzer Tee", aka: "schwarztee, chai, assam, darjeeling, earl grey, tea" },
-    { en: "Green tea", de: "Grüner Tee", aka: "grüntee" },
+    { en: "Green tea", de: "Grüner Tee", aka: "grüntee, matcha" },
     { en: "Herbal tea", de: "Kräutertee", aka: "pfefferminztee, kamillentee, peppermint, chamomile, fencheltee" },
     { en: "Fruit tea", de: "Früchtetee", aka: "hagebutte, rooibos" },
     { en: "Drinking chocolate", de: "Kakao", aka: "trinkschokolade, kaba, hot chocolate, nesquik, cocoa drink" },
@@ -261,7 +288,7 @@ const CATALOGUE = {
     { en: "Brown sugar", de: "Brauner Zucker", aka: "rohrzucker, cane sugar" },
     { en: "Icing sugar", de: "Puderzucker", aka: "powdered sugar, confectioners sugar" },
     { en: "Vanilla sugar", de: "Vanillezucker", aka: "vanillinzucker, vanilla", tip: "Small sachets. German recipes use this instead of liquid vanilla extract." },
-    { en: "Vanilla extract", de: "Vanilleextrakt", aka: "vanillearoma, vanilla essence, backaroma, vanilleschote", tip: "Tiny bottles or tubes with the baking flavourings." },
+    { en: "Vanilla extract", de: "Vanilleextrakt", aka: "vanillearoma, vanilla essence, backaroma, vanilleschote, vanilla pod, vanilla bean", tip: "Tiny bottles or tubes with the baking flavourings." },
     { en: "Baking powder", de: "Backpulver", tip: "Sold in small paper sachets in packs of five or ten, not in tubs." },
     { en: "Baking soda", de: "Natron", aka: "bicarbonate of soda, bicarb, kaiser natron, sodium bicarbonate", tip: "Sachets or a small green box labelled Natron, next to baking powder." },
     { en: "Dry yeast", de: "Trockenhefe", aka: "yeast, hefe, instant yeast", tip: "Paper sachets with baking powder. One sachet equals half a cube of fresh yeast." },
@@ -278,6 +305,9 @@ const CATALOGUE = {
     { en: "Breadcrumbs", de: "Paniermehl", aka: "semmelbrösel, panko" },
     { en: "Semolina", de: "Grieß", aka: "sooji, suji, rava, weichweizengrieß, hartweizengrieß", tip: "Next to flour, or beside rice pudding in the rice aisle." },
     { en: "Sweetener", de: "Süßstoff", aka: "stevia, sugar substitute, erythrit, xylit" },
+    { en: "Jam sugar", de: "Gelierzucker", aka: "preserving sugar, hagelzucker, pearl sugar, kandis, rock sugar" },
+    { en: "Poppy seeds & candied peel", de: "Mohn & Zitronat", aka: "mohn, poppy seeds, zitronat, orangeat, candied peel, candied fruit, belegkirschen, glace cherries" },
+    { en: "Sponge flan base", de: "Tortenboden", aka: "obstboden, flan case, wiener boden, biskuitboden", tip: "Ready-made sponge bases stand with the baking ingredients or beside the packaged cake." },
   ],
 
   pasta: [
@@ -298,6 +328,7 @@ const CATALOGUE = {
     { en: "Dried beans", de: "Bohnen (getrocknet)", aka: "weiße bohnen, white beans, rajma, hülsenfrüchte, erbsen getrocknet, split peas" },
     { en: "Dumpling mix", de: "Knödel", aka: "kartoffelknödel, klöße, semmelknödel" },
     { en: "Instant mashed potato", de: "Kartoffelpüree", aka: "mash, püree, stampfkartoffeln" },
+    { en: "Polenta, buckwheat & barley", de: "Polenta & Getreide", aka: "polenta, maisgrieß, buckwheat, buchweizen, barley, graupen, gerste, grünkern, dinkel, spelt, amaranth" },
   ],
 
   canned: [
@@ -310,7 +341,7 @@ const CATALOGUE = {
     { en: "Baked beans", de: "Baked Beans", aka: "bohnen in tomatensauce, heinz" },
     { en: "Peas & carrots", de: "Erbsen & Möhren", aka: "canned peas, erbsen dose, canned vegetables, gemüsekonserven" },
     { en: "Tuna", de: "Thunfisch", aka: "tuna can, thunfisch dose" },
-    { en: "Canned fish", de: "Fischkonserven", aka: "sardines, sardinen, makrele, mackerel, hering, herring" },
+    { en: "Canned fish", de: "Fischkonserven", aka: "sardines, sardinen, makrele, mackerel, hering, herring, anchovies, sardellen, anchovis" },
     { en: "Pickled gherkins", de: "Gewürzgurken", aka: "pickles, essiggurken, cornichons, saure gurken" },
     { en: "Olives", de: "Oliven", aka: "kapern, capers, getrocknete tomaten, sun dried tomatoes" },
     { en: "Sauerkraut", de: "Sauerkraut", aka: "rotkohl glas, red cabbage jar" },
@@ -321,6 +352,8 @@ const CATALOGUE = {
     { en: "Stock cubes", de: "Brühe", aka: "brühwürfel, gemüsebrühe, bouillon, broth, stock, hühnerbrühe, fond", tip: "Cubes, powder in tubs or jars of liquid stock, with the soups or next to the spices." },
     { en: "Instant noodles", de: "Instantnudeln", aka: "ramen, maggi, yum yum, cup noodles, 2 minute noodles", tip: "With the instant soups. More flavours on the world foods shelf." },
     { en: "Canned ready meals", de: "Fertiggerichte", aka: "ravioli, ready meal, dosengericht, chili con carne dose" },
+    { en: "Artichoke hearts", de: "Artischockenherzen", aka: "artichoke, artischocken" },
+    { en: "Gravy & sauce mixes", de: "Bratensoße & Fix-Produkte", aka: "gravy, bratensoße, bratensauce, soßenbinder, sauce thickener, maggi fix, knorr fix, jägersoße, hollandaise, bechamel", tip: "Sachets and tubs with the soups and stock cubes." },
   ],
 
   sauces: [
@@ -337,7 +370,7 @@ const CATALOGUE = {
     { en: "Hot sauce", de: "Chilisauce", aka: "tabasco, sriracha, sambal oelek, scharfe sauce" },
     { en: "Salt", de: "Salz", aka: "jodsalz, meersalz, sea salt, table salt", tip: "Bottom shelf near the spices or in the baking aisle." },
     { en: "Black pepper", de: "Pfeffer", aka: "pepper, pfefferkörner, peppercorns" },
-    { en: "Spices", de: "Gewürze", aka: "masala, seasoning, gewürzmischung, garam masala", tip: "A rack of small jars and refill sachets. Sachets are much cheaper than jars." },
+    { en: "Spices", de: "Gewürze", aka: "masala, seasoning, gewürzmischung, garam masala, saffron, safran, chilli flakes, chili flakes, chiliflocken", tip: "A rack of small jars and refill sachets. Sachets are much cheaper than jars." },
     { en: "Cinnamon", de: "Zimt", aka: "zimtstangen, dalchini" },
     { en: "Cumin", de: "Kreuzkümmel", aka: "jeera, cumin seeds", tip: "Kreuzkümmel is cumin. Plain Kümmel is caraway, a different spice." },
     { en: "Turmeric", de: "Kurkuma", aka: "haldi, gelbwurz" },
@@ -346,6 +379,8 @@ const CATALOGUE = {
     { en: "Dried herbs", de: "Getrocknete Kräuter", aka: "oregano, thymian, thyme, rosmarin, rosemary, basilikum getrocknet, italian herbs, lorbeer, bay leaves" },
     { en: "Garlic powder", de: "Knoblauchpulver", aka: "garlic granules, zwiebelpulver, onion powder" },
     { en: "Coriander & cardamom", de: "Koriander & Kardamom", aka: "coriander powder, dhania powder, cardamom, elaichi, nelken, cloves, muskat, nutmeg", tip: "On the spice rack; whole cardamom is easier to find at Edeka, Rewe or an Asian grocer." },
+    { en: "Worcestershire & seasoning sauce", de: "Würzsauce", aka: "worcestershire, worcestersauce, worcester, maggi würze, liquid seasoning" },
+    { en: "Horseradish", de: "Meerrettich", aka: "sahnemeerrettich, horseradish sauce, kren, tafelmeerrettich", tip: "Small jars or tubes, with the mustard or in the fridge near the smoked fish." },
   ],
 
   world: [
@@ -363,6 +398,7 @@ const CATALOGUE = {
     { en: "Naan bread", de: "Naan Brot", aka: "naan, roti, chapati, poppadoms, papadam", tip: "Packaged, unrefrigerated, on the world foods shelf or with packaged bread." },
     { en: "Indian curry sauces", de: "Indische Saucen", aka: "tikka masala, korma, mango chutney, butter chicken sauce, curry sauce jar" },
     { en: "Harissa & ajvar", de: "Ajvar", aka: "harissa, paprikamark, sambal" },
+    { en: "Miso, kimchi & rice paper", de: "Miso & Reispapier", aka: "miso, misopaste, kimchi, rice paper, reispapier, gochujang, mirin" },
   ],
 
   special: [
@@ -372,6 +408,7 @@ const CATALOGUE = {
     { en: "Vegan spreads", de: "Vegetarischer Brotaufstrich", aka: "veggie spread, streich, aufstrich, pflanzlicher aufstrich", tip: "Small jars, unrefrigerated, on the organic or vegan shelf." },
     { en: "Nut butter", de: "Nussmus", aka: "almond butter, mandelmus, cashewmus" },
     { en: "Protein powder & bars", de: "Sportnahrung", aka: "protein, whey, eiweißpulver, proteinriegel, protein bar", tip: "Bars are also at the checkout and with the cereal bars." },
+    { en: "Organic products", de: "Bio-Produkte", aka: "organic, bio, öko, demeter, bioland", tip: "In most stores the organic version stands next to the regular product; look for the green Bio logo. Larger supermarkets add a separate organic shelf." },
   ],
 
   dairy: [
@@ -407,13 +444,14 @@ const CATALOGUE = {
     { en: "Eggs", de: "Eier", aka: "egg, anda, freilandeier, bio eier, bodenhaltung", tip: "Not refrigerated. Cartons of 6 or 10 on a shelf or pallet beside the dairy fridge, sometimes in the baking aisle." },
     { en: "Fresh yeast", de: "Frische Hefe", aka: "yeast, hefe, hefewürfel, backhefe", tip: "A tiny 42 g cube in the dairy fridge, usually next to the butter. Very easy to miss." },
     { en: "Ready-rolled dough", de: "Fertigteig", aka: "blätterteig, puff pastry, pizzateig, pizza dough, pastry, mürbeteig, shortcrust, filo, strudelteig", tip: "Rolled doughs lie or hang in the fridge near butter and margarine." },
+    { en: "Milk drinks", de: "Milchmischgetränke", aka: "milkshake, chocolate milk, schokomilch, kakao trinkfertig, müllermilch, eiskaffee, iced coffee, protein drink", tip: "In the dairy fridge. Long-life chocolate milk in small cartons stands by the long-life milk." },
   ],
 
   meat: [
     { en: "Chicken breast", de: "Hähnchenbrust", aka: "chicken, hähnchen, hähnchenbrustfilet, hühnchen, geflügel, chicken fillet" },
     { en: "Chicken thighs & wings", de: "Hähnchenschenkel", aka: "chicken legs, drumsticks, hähnchenflügel, wings, unterkeulen" },
     { en: "Whole chicken", de: "Ganzes Hähnchen", aka: "roast chicken, brathähnchen, suppenhuhn" },
-    { en: "Minced meat", de: "Hackfleisch", aka: "ground beef, mince, rinderhack, gehacktes, gemischtes hack, keema", tip: "Rinderhack is beef, gemischt is a beef and pork mix, Schweinemett is pork only." },
+    { en: "Minced meat", de: "Hackfleisch", aka: "ground beef, mince, rinderhack, gehacktes, gemischtes hack, keema, mett, schweinemett", tip: "Rinderhack is beef, gemischt is a beef and pork mix, Schweinemett is pork only." },
     { en: "Beef", de: "Rindfleisch", aka: "steak, rindersteak, rumpsteak, gulasch, rouladen" },
     { en: "Pork", de: "Schweinefleisch", aka: "schnitzel, kotelett, pork chop, schweinefilet, schweinebauch" },
     { en: "Turkey", de: "Pute", aka: "putenbrust, putenschnitzel, truthahn" },
@@ -424,6 +462,10 @@ const CATALOGUE = {
     { en: "Salami & cold cuts", de: "Aufschnitt", aka: "salami, wurst, lyoner, mortadella, sliced sausage, leberwurst, putenaufschnitt" },
     { en: "Fresh salmon", de: "Lachs", aka: "salmon, lachsfilet, fish, fisch, fischfilet", tip: "Chilled packs near the meat. The bigger choice of fish is in the frozen section." },
     { en: "Smoked salmon", de: "Räucherlachs", aka: "smoked fish, forelle, trout, matjes, hering" },
+    { en: "Meatballs & meatloaf", de: "Frikadellen & Leberkäse", aka: "meatballs, frikadellen, buletten, fleischküchle, leberkäse, fleischkäse, köttbullar, cevapcici" },
+    { en: "Gyros & kebab meat", de: "Gyros & Dönerfleisch", aka: "gyros, döner, doner, kebab, kebap, geschnetzeltes, shawarma" },
+    { en: "Duck & goose", de: "Ente & Gans", aka: "duck, goose, entenbrust, gänsekeule, kaninchen, rabbit, wild, venison", tip: "Mostly frozen, and fresh around Christmas." },
+    { en: "Liver & offal", de: "Leber & Innereien", aka: "liver, leber, hähnchenleber, innereien, offal", tip: "Not always stocked; ask at the staffed counter." },
   ],
 
   deli: [
@@ -465,7 +507,7 @@ const CATALOGUE = {
     { en: "Chocolate", de: "Schokolade", aka: "tafelschokolade, milka, ritter sport, lindt, dark chocolate, zartbitter, vollmilch" },
     { en: "Chocolate bars", de: "Schokoriegel", aka: "snickers, mars, twix, kitkat, kinder, bounty" },
     { en: "Biscuits", de: "Kekse", aka: "cookies, butterkekse, gebäck, oreo, leibniz, prinzenrolle, waffeln, wafers" },
-    { en: "Gummy bears", de: "Fruchtgummi", aka: "gummibärchen, haribo, weingummi, katjes, jelly sweets, lakritz, liquorice" },
+    { en: "Gummy bears", de: "Fruchtgummi", aka: "gummibärchen, haribo, weingummi, katjes, jelly sweets, lakritz, liquorice, marshmallows, mäusespeck" },
     { en: "Hard sweets", de: "Bonbons", aka: "candy, sweets, lutscher, lollipop, hustenbonbons, cough drops" },
     { en: "Pralines", de: "Pralinen", aka: "box of chocolates, merci, ferrero rocher, raffaello, gift chocolate, mon cheri" },
     { en: "Marzipan", de: "Marzipan", aka: "nougat" },
@@ -481,7 +523,7 @@ const CATALOGUE = {
     { en: "Peanuts", de: "Erdnüsse", aka: "salted peanuts, erdnüsse geröstet" },
     { en: "Nuts", de: "Nüsse", aka: "cashews, cashewkerne, almonds, mandeln, walnuts, walnüsse, pistachios, pistazien, haselnüsse, hazelnuts, nussmischung", tip: "Salted snack nuts are here. Plain nuts for baking are in the baking aisle, and some stores keep both near the produce." },
     { en: "Trail mix", de: "Studentenfutter", aka: "nut and raisin mix" },
-    { en: "Dried fruit", de: "Trockenfrüchte", aka: "dates, datteln, apricots, aprikosen, feigen, figs, pflaumen, prunes, cranberries", tip: "With the nuts, or on a small stand near the produce." },
+    { en: "Dried fruit", de: "Trockenfrüchte", aka: "prunes, trockenpflaumen, dried apricots, getrocknete aprikosen, dried figs, getrocknete feigen, dried mango, cranberries, apfelringe", tip: "With the nuts, or on a small stand near the produce." },
     { en: "Rice cakes", de: "Reiswaffeln", aka: "maiswaffeln, corn cakes" },
   ],
 
@@ -537,6 +579,9 @@ const CATALOGUE = {
     { en: "Air freshener", de: "Lufterfrischer", aka: "raumspray, febreze, duftkerze" },
     { en: "Vacuum cleaner bags", de: "Staubsaugerbeutel", aka: "hoover bags, swirl" },
     { en: "Insect spray", de: "Insektenspray", aka: "mückenspray, mosquito, fly trap, fliegenfänger, ant bait, ameisenköder" },
+    { en: "Broom, mop & bucket", de: "Besen, Wischmopp & Eimer", aka: "broom, mop, bucket, besen, wischmopp, eimer, kehrschaufel, dustpan, handfeger, staubtuch, duster", tip: "A small range in the cleaning aisle; more turns up in the weekly specials." },
+    { en: "Clothes pegs & lint roller", de: "Wäscheklammern & Fusselrolle", aka: "clothes pegs, pegs, wäscheklammern, lint roller, fusselrolle, wäscheleine, clothes line, kleiderbügel, hangers" },
+    { en: "Shoe care", de: "Schuhpflege", aka: "shoe polish, schuhcreme, schuhputz, einlegesohlen, insoles, schnürsenkel, laces" },
   ],
 
   care: [
@@ -557,6 +602,8 @@ const CATALOGUE = {
     { en: "Vitamins & supplements", de: "Nahrungsergänzung", aka: "vitamins, vitamine, magnesium, vitamin c, vitamin d, brausetabletten, effervescent" },
     { en: "Hand sanitiser & wipes", de: "Desinfektionsmittel", aka: "sanitizer, handdesinfektion, feuchtes toilettenpapier, wet wipes" },
     { en: "Painkillers & medicine", de: "Schmerzmittel", aka: "ibuprofen, paracetamol, aspirin, medicine, medikamente, cold medicine, tablets, cough syrup, hustensaft", notSold: "Not sold in German supermarkets. Ibuprofen, paracetamol and cold medicine are only available at a pharmacy (Apotheke), marked with a red letter A." },
+    { en: "Make-up & nail care", de: "Kosmetik & Nagelpflege", aka: "makeup, mascara, lipstick, lippenstift, nagellack, nail polish, nagellackentferner, nail polish remover, perfume, parfüm, eau de toilette", tip: "Only a small range. A drugstore (dm, Rossmann) has far more." },
+    { en: "Contact lens solution", de: "Kontaktlinsenflüssigkeit", aka: "contact lens, contact lenses, kontaktlinsen, linsenmittel, kochsalzlösung", tip: "Rare in supermarkets. Drugstores (dm, Rossmann) and opticians carry it." },
   ],
 
   baby: [
@@ -564,6 +611,7 @@ const CATALOGUE = {
     { en: "Baby wipes", de: "Feuchttücher", aka: "wet wipes, babytücher" },
     { en: "Baby food", de: "Babynahrung", aka: "gläschen, babybrei, hipp, baby jars, quetschie, fruit pouch" },
     { en: "Infant formula", de: "Babymilch", aka: "formula, anfangsmilch, pre milch, folgemilch, aptamil, milchpulver, milk powder" },
+    { en: "Baby bottles, dummies & baby oil", de: "Babyflaschen, Schnuller & Babyöl", aka: "baby bottle, dummy, pacifier, schnuller, babyflasche, baby oil, babyöl, wundschutzcreme, nappy cream, babyshampoo", tip: "Only a small range. A drugstore (dm, Rossmann) has far more." },
   ],
 
   pet: [
@@ -576,8 +624,8 @@ const CATALOGUE = {
   nonfood: [
     { en: "Weekly special offers", de: "Aktionsware", aka: "angebote, offers, specials, middle aisle, deals, prospekt", tip: "New offers start on fixed weekdays, usually Monday and Thursday. Popular items sell out the same morning." },
     { en: "Kitchenware", de: "Küchenhelfer", aka: "pan, pfanne, topf, pot, tupperware, frischhaltedosen, food containers, messer, knife, besteck, cutlery, glasses" },
-    { en: "Stationery", de: "Schreibwaren", aka: "pens, kugelschreiber, notebook, heft, tape, klebeband, glue, kleber, geschenkpapier, wrapping paper, envelopes, briefumschläge" },
-    { en: "Clothing & socks", de: "Textilien", aka: "socks, socken, underwear, t-shirt, strumpfhose, tights, handtuch, towel" },
+    { en: "Stationery", de: "Schreibwaren", aka: "pens, kugelschreiber, notebook, heft, tape, klebeband, glue, kleber, geschenkpapier, wrapping paper, gift wrap, greeting cards, grußkarten, glückwunschkarten, birthday card, envelopes, briefumschläge" },
+    { en: "Clothing & socks", de: "Textilien", aka: "socks, socken, underwear, t-shirt, strumpfhose, tights, handtuch, towel, sewing kit, nähset, nähgarn, umbrella, regenschirm" },
     { en: "Toys", de: "Spielwaren", aka: "spielzeug, games, lego, puzzle" },
     { en: "Tools & electronics", de: "Elektro & Werkzeug", aka: "charger, ladekabel, usb cable, headphones, kopfhörer, werkzeug, extension lead, verlängerungskabel, mehrfachsteckdose" },
   ],
@@ -590,6 +638,7 @@ const CATALOGUE = {
     { en: "Phone top-up", de: "Handy-Guthaben", aka: "prepaid, aufladen, sim card, sim karte, mobile credit, aldi talk, lidl connect, guthabenkarte", tip: "Ask at the till. The code is printed on a separate receipt." },
     { en: "Carrier bags", de: "Einkaufstaschen", aka: "bags, tragetasche, tüte, shopping bag, papiertüte, paper bag, kühltasche, cool bag", tip: "Bags cost money in Germany. They hang under or beside the conveyor belt; put one on the belt with your shopping." },
     { en: "Lighters", de: "Feuerzeuge", aka: "lighter, feuerzeug" },
+    { en: "Stamps", de: "Briefmarken", aka: "postage, porto, briefmarke", tip: "Ask at the till or the service desk; not every store sells them." },
   ],
 };
 
