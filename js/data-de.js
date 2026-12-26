@@ -79,6 +79,8 @@ export const PRODUCT_TIPS = {
   "vanilla-extract": "Kleine Fläschchen oder Röhrchen bei den Backaromen.",
   "baking-powder": "Kleine Papiertütchen im Fünfer- oder Zehnerpack, auf Augenhöhe bei den Backzutaten.",
   "baking-soda": "Tütchen oder eine kleine grüne Packung mit der Aufschrift Natron, neben dem Backpulver.",
+  "brown-sugar": "Jaggery selbst gibt es selten. Am nächsten kommt Vollrohrzucker, beim Zucker oder im Bio-Regal.",
+  "indian-staples": "Deutsche Supermärkte führen nur wenige indische Grundzutaten: Basmatireis, Linsen, einige Gewürze und Saucen. Für Poha, Hing, verschiedene Dal-Sorten oder Curryblätter geh in einen indischen oder asiatischen Lebensmittelladen (Asia-Laden).",
   "desiccated-coconut": "Beutel bei den Backzutaten, neben gemahlenen Mandeln und Rosinen. Kokosmilchpulver steht, wenn ein Markt es führt, im Asia-Regal.",
   "chickpea-rice-flour": "Nicht in jedem Markt. Größere Supermärkte haben diese Mehle neben dem Weizenmehl oder im Bio-Regal; Discounter führen sie selten.",
   "dry-yeast": "Papiertütchen beim Backpulver. Ein Tütchen entspricht einem halben Würfel frischer Hefe.",

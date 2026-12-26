@@ -20,6 +20,7 @@ export function normalize(text) {
 // Words that say nothing about the product: "dates in Edeka" means "dates".
 const FILLER = new Set([
   "in", "at", "bei", "im", "near", "me", "where", "wo", "find", "finde", "ich", "buy", "kaufen",
+  "german", "germany", "deutsch", "deutsche", "deutschland",
   "edeka", "rewe", "lidl", "aldi", "sud", "nord", "penny", "netto", "kaufland", "norma", "tegut", "globus",
 ]);
 
