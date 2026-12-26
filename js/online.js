@@ -5,6 +5,8 @@
 // Accuracy rule: a product is only shown when its category clearly maps to
 // one area. Anything unclear is left out instead of guessed.
 
+import { normalize } from "./search.js";
+
 const SEARCH_URL = "https://search.openfoodfacts.org/search";
 
 // Open Food Facts category -> store area. Checked from top to bottom, first
@@ -58,26 +60,31 @@ export function areaFor(categories) {
   return null;
 }
 
-// One request to the database: real products sold in Germany that match `text`.
-async function fetchProducts(text) {
-  const params = new URLSearchParams({
-    q: `${text} countries:"en:germany"`,
-    page_size: "24",
-    fields: "code,product_name,brands,categories",
-    langs: "de,en",
-  });
+// One request to the database: products sold in Germany that match `text`,
+// with the named fields.
+async function askDatabase(text, fields) {
+  const params = new URLSearchParams({ q: `${text} countries:"en:germany"`, page_size: "24", fields, langs: "de,en" });
   const response = await fetch(`${SEARCH_URL}?${params}`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Online search failed");
   const { hits = [] } = await response.json();
+  return hits;
+}
+
+// First brand only, tidied: "xx:dr-oetker" -> "Dr Oetker"
+const tidyBrand = (brands) =>
+  bare((brands || [])[0] || "")
+    .replace(/-/g, " ")
+    .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+
+// Real products that match `text`, each with the store area it belongs to.
+async function fetchProducts(text) {
+  const hits = await askDatabase(text, "code,product_name,brands,categories");
 
   const seen = new Set();
   const products = [];
   for (const hit of hits) {
     const name = (hit.product_name || "").trim();
-    // First brand only, tidied: "xx:dr-oetker" -> "Dr Oetker"
-    const brand = bare((hit.brands || [])[0] || "")
-      .replace(/-/g, " ")
-      .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+    const brand = tidyBrand(hit.brands);
     const area = areaFor(hit.categories);
     const sec = area && BABY_BRANDS.test(`${brand} ${name}`) ? "baby" : area;
     const key = `${name}|${brand}`.toLowerCase();
@@ -91,4 +98,27 @@ async function fetchProducts(text) {
 // Real products matching `query`: [{ id, name, brand, sec }].
 export async function searchOnline(query) {
   return (await fetchProducts(query)).slice(0, 10);
+}
+
+// Photos of a product as sold in Germany: [{ name, brand, image }], one per
+// brand, at most six. Only products whose name contains the word that names
+// the thing are shown (in German the last word: "Frische Hefe" -> "hefe"):
+// a wrong picture is worse than none.
+export async function fetchPhotos(germanName) {
+  // "Pfirsiche & Nektarinen" -> "Pfirsiche", "Blätterteig (TK)" -> "Blätterteig"
+  const text = germanName.split(/[&(,]/)[0].trim();
+  const key = normalize(text).split(" ").filter((word) => word.length >= 4).pop() || normalize(text);
+  const hits = await askDatabase(text, "code,product_name,brands,image_front_small_url");
+
+  const brands = new Set();
+  const photos = [];
+  for (const hit of hits) {
+    const name = (hit.product_name || "").trim();
+    const brand = tidyBrand(hit.brands);
+    if (!name || !hit.image_front_small_url || !normalize(name).includes(key) || brands.has(brand.toLowerCase())) continue;
+    brands.add(brand.toLowerCase());
+    photos.push({ name: name.length > 44 ? name.slice(0, 42) + "…" : name, brand, image: hit.image_front_small_url });
+    if (photos.length === 6) break;
+  }
+  return photos;
 }

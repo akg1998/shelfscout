@@ -11,6 +11,7 @@
 //   miss     the words typed        what the search could not find
 //   share    app | product        a Share button was tapped
 //   install  done                   the app was installed from the Install button
+//   use      photos | staff | check a help feature on a product page was used
 
 import { SERVICE_API } from "./service.js";
 

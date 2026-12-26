@@ -258,6 +258,81 @@ function panel(ui, id, title, body) {
     </details>`;
 }
 
+// ---- Help at the shelf --------------------------------------------------------
+// Three things that work in every shop, because they do not depend on how a
+// shop is laid out: what the product looks like, a card to show to staff,
+// and a check against the sign the user is standing under.
+
+// Real photos of the product as sold in Germany, from Open Food Facts (see
+// online.js). They load on a tap; after the first tap they load by
+// themselves until the user switches that off on the About screen.
+function photosBlock(product, ui) {
+  if (product.custom) return "";
+  const photos = ui.photos?.id === product.id ? ui.photos : null;
+  if (!photos) {
+    return `
+      <button class="btn btn-wide" data-action="show-photos" data-id="${product.id}">${t("Show photos of this product", "Fotos von diesem Produkt zeigen")}</button>
+      <p class="muted">${t("Loads example photos from Open Food Facts.", "Lädt Beispielfotos von Open Food Facts.")}</p>`;
+  }
+  if (photos.loading) return `<p class="muted" role="status">${t("Loading photos…", "Lade Fotos …")}</p>`;
+  if (photos.error) return `<p class="notice" role="status">${esc(photos.error)}</p>`;
+  if (!photos.items.length) return `<p class="muted" role="status">${t("No photos found for this product.", "Keine Fotos zu diesem Produkt gefunden.")}</p>`;
+  return `
+    <h2>${t("What it looks like", "So sieht es aus")}</h2>
+    <div class="photos">
+      ${photos.items.map((item) => `
+        <figure class="photo">
+          <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" width="120" height="120">
+          <figcaption>${esc(item.name)}${item.brand ? `<span>${esc(item.brand)}</span>` : ""}</figcaption>
+        </figure>`).join("")}
+    </div>
+    <p class="muted">${t("Examples sold in Germany. Your shop may carry other brands. Photos © Open Food Facts contributors, CC BY-SA.", "Beispiele aus Deutschland. Dein Markt führt vielleicht andere Marken. Fotos © Open-Food-Facts-Mitwirkende, CC BY-SA.")}</p>`;
+}
+
+// A card to hold up to a member of staff: asking is exact in every shop.
+// Only offered in English; German speakers can simply ask.
+function staffButton(product) {
+  if (german) return "";
+  const sentence = `Entschuldigung, wo finde ich ${product.de || product.en}?`;
+  return `
+    <button class="btn btn-wide" data-action="show-staff" data-text="${esc(sentence)}">Show this to staff</button>
+    <p class="muted">Fills the screen with “${esc(sentence)}” (Excuse me, where can I find ${esc(product.en.toLowerCase())}?)</p>`;
+}
+
+// "Am I in the right place?": the user taps the sign they are standing
+// under and learns whether the product is in that area. The answer rests on
+// the real signs of the shop, so it holds in every shop.
+function checkPanel(ui, product, section) {
+  const here = sectionById(ui.checked);
+  let answer = "";
+  if (here && here.id === section.id) {
+    answer = `
+      <div class="card yes" role="status">
+        <p class="eyebrow">${t("Yes, right here", "Ja, hier bist du richtig")}</p>
+        <p>${t(`${esc(product.name)} is in this area.`, `${esc(product.name)} steht in diesem Bereich.`)} ${esc(product.tip || "")}</p>
+      </div>`;
+  } else if (here) {
+    const examples = productsIn(here.id).slice(0, 3).map((item) => esc(item.name)).join(", ");
+    // The areas are listed in the order most shops use (see data.js).
+    const later = here.stop < section.stop;
+    answer = `
+      <div class="card warn" role="status">
+        <p class="eyebrow">${t("Not here", "Hier nicht")}</p>
+        <p>${t(`Under <strong lang="de">${esc(here.de)}</strong> you find things like ${examples}.`, `Unter <strong>${esc(here.de)}</strong> findest du zum Beispiel ${examples}.`)}</p>
+        <p>${t(`Look for the sign <strong lang="de">${esc(section.de)}</strong>.`, `Achte auf das Schild <strong>${esc(section.de)}</strong>.`)}
+          ${later
+            ? t("In most shops it comes later on the way to the tills.", "In den meisten Märkten kommt es später auf dem Weg zur Kasse.")
+            : t("In most shops it comes earlier, nearer the entrance.", "In den meisten Märkten kommt es früher, näher am Eingang.")}</p>
+      </div>`;
+  }
+  return panel(ui, "check-panel", t("Am I in the right place?", "Bin ich hier richtig?"), `
+    <p class="muted">${t("Tap the sign you are standing under.", "Tipp auf das Schild, unter dem du stehst.")}</p>
+    ${answer}
+    <div class="chips">
+      ${sections.map((s) => `<button class="chip sign-chip ${s.id === ui.checked ? "is-on" : ""}" data-action="check-sign" data-sec="${s.id}" aria-pressed="${s.id === ui.checked}" lang="de">${esc(s.de)}</button>`).join("")}
+    </div>`);
+}
+
 // A ready-made German sentence to show or play to a member of staff.
 // Only offered in English: German speakers do not need it.
 function askPanel(ui, name, englishName = name) {
@@ -428,9 +503,11 @@ export function viewProduct(product, ui) {
     ${product.moved ? `<p class="muted">${t("You moved this product to this area.", "Du hast dieses Produkt in diesen Bereich verschoben.")}</p>` : ""}
     ${placeCard(section)}
     <div class="card tip"><p>${esc(product.moved ? section.tip : product.tip || section.tip)}</p></div>
+    ${photosBlock(product, ui)}
     ${listButton}
+    ${staffButton(product)}
+    ${checkPanel(ui, product, section)}
     <button class="btn btn-quiet" data-action="share-product" data-id="${product.id}">${t("Share where this is", "Teilen, wo das steht")}</button>
-    ${askPanel(ui, product.de || product.en, product.en)}
     ${neighbours.length ? panel(ui, "also-panel", t("Also in this area", "Auch in diesem Bereich"), `
       <div class="chips">${neighbours.map(chip).join("")}</div>
       <a class="more" href="#s-${section.id}">${t("Everything in", "Alles in")} <span lang="de">${esc(section.de)}</span> ›</a>`) : ""}
@@ -576,8 +653,8 @@ function countingNote() {
       </button>`;
   return `
       <p>${t(
-        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, and that the app was shared or installed. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
-        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer und dass die App geteilt oder installiert wurde. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
+        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, that the app was shared or installed, and that photos, the staff card or the right-place check were used. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
+        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, dass die App geteilt oder installiert wurde und dass Fotos, die Karte fürs Personal oder die Prüfung „Bin ich hier richtig?“ genutzt wurden. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
       )}</p>
       <p>${state}</p>`;
 }
@@ -617,12 +694,17 @@ export function viewAbout(ui) {
       )}</p>` : ""}
       ${SERVICE_API ? countingNote() : ""}
       <p>${t(
+        "When you tap “Show photos of this product”, the name of that product is sent to Open Food Facts (openfoodfacts.org) and the photos load from there. After the first tap, photos load on every product page you open.",
+        "Wenn du auf „Fotos von diesem Produkt zeigen“ tippst, wird der Name dieses Produkts an Open Food Facts (openfoodfacts.org) gesendet, und die Fotos werden von dort geladen. Nach dem ersten Tipp laden die Fotos auf jeder Produktseite, die du öffnest."
+      )}</p>
+      ${state.photos ? `<p><button class="btn" data-action="photos-off">${t("Photos load by themselves · switch off", "Fotos laden von selbst · ausschalten")}</button></p>` : ""}
+      <p>${t(
         "When you tap “Search brand products online”, the words you typed are sent to Open Food Facts (openfoodfacts.org).",
         "Wenn du auf „Markenprodukte online suchen“ tippst, wird dein Suchtext an Open Food Facts (openfoodfacts.org) gesendet."
       )}</p>
       <p>${t(
-        "Product data © Open Food Facts contributors.",
-        "Produktdaten © Open-Food-Facts-Mitwirkende."
+        "Product data and photos © Open Food Facts contributors.",
+        "Produktdaten und Fotos © Open-Food-Facts-Mitwirkende."
       )}</p>
     </div>
     <div class="card">

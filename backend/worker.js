@@ -17,6 +17,7 @@ const COUNTS = {
   miss: /^[\p{L}\p{N} &'.,\/-]{2,40}$/u,    // the words a search could not find
   share: /^(app|product)$/,                 // a Share button was tapped
   install: /^done$/,                        // the app was installed
+  use: /^(photos|staff|check)$/,            // a help feature on a product page was used
 };
 const NEW_LABELS_PER_DAY = 3000;            // against filling the database with junk
 

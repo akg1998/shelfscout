@@ -10,6 +10,7 @@ const EMPTY = {
   recent: [],          // last opened product ids
   seenIntro: false,    // the first-visit tutorial was shown
   shop: "",            // id of the user's shop, if it has a map (see shops.js)
+  photos: false,       // load product photos without asking (set by the first tap on "Show photos")
 };
 
 // Only the fields above are read. Anything else an older version of the
@@ -41,6 +42,12 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 export function markIntroSeen() {
   state.seenIntro = true;
+  save();
+}
+
+// Whether product photos load by themselves.
+export function setPhotos(on) {
+  state.photos = on;
   save();
 }
 

@@ -3,7 +3,7 @@
 import * as store from "./store.js";
 import * as catalog from "./catalog.js";
 import * as views from "./views.js";
-import { searchOnline } from "./online.js";
+import { searchOnline, fetchPhotos } from "./online.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
 import { germanSlug } from "./data.js";
@@ -21,6 +21,8 @@ const ui = {
   open: new Set(),      // ids of fold-out panels that are open
   online: null,         // brand-product search: { query, loading, error, items }
   canInstall: false,    // true while the browser offers to install the app
+  photos: null,         // photos of one product: { id, loading, error, items }
+  checked: "",          // area picked in "Am I in the right place?"
 };
 
 const TABS = ["find", "areas", "list"];
@@ -38,7 +40,10 @@ function translateFrame() {
   set("[data-tab='find'] .tab-text", t("Find", "Suchen"));
   set("[data-tab='areas'] .tab-text", t("Areas", "Bereiche"));
   set("[data-tab='list'] .tab-text", t("List", "Liste"));
-  set("#overlay button", t("Close", "Schließen"));
+  set("#overlay [data-action='close-overlay']", t("Close", "Schließen"));
+  set("#overlay-speak", t("Hear it", "Anhören"));
+  const speakButton = document.getElementById("overlay-speak");
+  if (speakButton) speakButton.hidden = !("speechSynthesis" in window);
   document.querySelector(".tabs")?.setAttribute("aria-label", t("Main", "Hauptmenü"));
 }
 
@@ -104,8 +109,12 @@ function onNavigate() {
   if (product) store.rememberRecent(route.id);
   if (product && !product.custom) count("product", route.id); // never the name of a user's own product
   ui.open.clear();
+  ui.checked = "";
+  if (ui.photos?.id !== route.id) ui.photos = null;
   render();
   view.scrollTop = 0;
+  // After the first tap on "Show photos" they load by themselves.
+  if (product && !product.custom && !product.notSold && store.state.photos && !ui.photos) loadPhotos(product);
 }
 
 // ---- Small helpers ----------------------------------------------------------
@@ -133,7 +142,30 @@ function speak(text) {
 function showLarge(text) {
   document.getElementById("overlay-text").textContent = text;
   overlay.hidden = false;
-  overlay.querySelector("button").focus();
+  overlay.querySelector("[data-action='close-overlay']").focus();
+}
+
+// ---- Help at the shelf -----------------------------------------------------------
+
+// Fetch example photos of a product and show them (see online.js).
+async function loadPhotos(product) {
+  if (!navigator.onLine) {
+    ui.photos = { id: product.id, error: t("You are offline. Photos need a connection.", "Du bist offline. Fotos brauchen eine Verbindung."), items: [] };
+    return render();
+  }
+  ui.photos = { id: product.id, loading: true, items: [] };
+  render();
+  let result;
+  try {
+    result = { id: product.id, items: await fetchPhotos(product.de || product.en) };
+  } catch {
+    result = { id: product.id, error: t("The photos did not load. Try again in a moment.", "Die Fotos ließen sich nicht laden. Versuch es gleich noch einmal."), items: [] };
+  }
+  // Ignore the answer if the user has moved on to another product.
+  if (ui.photos?.id === product.id && currentRoute().id === product.id) {
+    ui.photos = result;
+    render();
+  }
 }
 
 // ---- Sharing and installing -----------------------------------------------------
@@ -277,6 +309,31 @@ const actions = {
     overlay.hidden = true;
   },
   speak: ({ text }) => speak(text),
+
+  // Help at the shelf
+  "show-photos"({ id }) {
+    const product = catalog.productById(id);
+    if (!product) return;
+    store.setPhotos(true); // from now on photos load by themselves
+    count("use", "photos");
+    loadPhotos(product);
+  },
+  "photos-off"() {
+    store.setPhotos(false);
+    toast(t("Photos now load only when you tap", "Fotos laden jetzt nur noch auf Tipp"));
+    render();
+  },
+  "show-staff"({ text }) {
+    count("use", "staff");
+    showLarge(text);
+  },
+  "speak-overlay": () => speak(document.getElementById("overlay-text").textContent),
+  "check-sign"({ sec }) {
+    ui.checked = sec;
+    count("use", "check");
+    render();
+    document.getElementById("check-panel")?.scrollIntoView({ block: "nearest" });
+  },
 
   // Brand products from the online database
   "search-online": searchBrands,

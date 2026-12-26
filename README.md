@@ -16,9 +16,11 @@ ShelfScout is a free web app. It needs no account, shows no adverts and is not a
 
 - **Tells you where to look.** Search for "yeast", "dates" or "Schmand" and see the store section, the German word on the sign, and where that section usually is.
 - **Explains the tricky ones.** Fresh yeast is in the dairy fridge next to the butter, not with the baking goods. About 120 products carry a tip like this.
+- **Shows what it looks like.** One tap loads real photos of the product as sold in Germany, so you recognise the pack on the shelf.
+- **Checks where you are.** "Am I in the right place?": tap the sign you are standing under and the app says whether your product is there, or which sign to look for instead.
 - **Lets you browse the store.** The Areas tab lists all 25 store sections in the order you usually walk through a German supermarket, from the entrance to the checkout.
 - **Keeps a shopping list** that is sorted by store section, in that same walking order.
-- **Helps you ask.** English users get the German sentence to ask staff, and can show it large or hear it.
+- **Helps you ask.** "Show this to staff" fills the screen with the German sentence, and the phone can speak it.
 - **Links to this week's offers** on each chain's own page.
 - **Speaks English and German.** It follows the language of your phone; you can switch on the About screen.
 
@@ -68,7 +70,7 @@ ShelfScout is a static web app: plain HTML, CSS and JavaScript modules. There is
 
 The app talks to two outside services:
 
-- **Open Food Facts** (`search.openfoodfacts.org`): brand-product search, only when the user taps the button.
+- **Open Food Facts** (`search.openfoodfacts.org`): brand-product search and product photos, after the user taps the button.
 - **The ShelfScout service** (`backend/`): anonymous usage counts.
 
 ### Files
@@ -86,13 +88,15 @@ The app talks to two outside services:
 | `js/search.js` | Search: English or German words, umlaut variants, small typos, single-word fallback |
 | `js/store.js` | What the user saves, kept in `localStorage` under `shelfscout.v1` |
 | `js/lang.js` | Picks German or English and provides `t("English", "Deutsch")` |
-| `js/online.js` | Brand-product search in Open Food Facts |
+| `js/online.js` | Brand-product search and product photos from Open Food Facts |
 | `js/service.js` | Address of the online service |
 | `js/count.js` | Anonymous usage counts and their off switch |
 | `sw.js` | Service worker: network first, with a saved copy for offline use |
 | `make-pages.mjs` | Generates `en/`, `de/` and `sitemap.xml` from the product data |
 | `server.js` | Small preview server for the laptop |
 | `backend/worker.js` | The online service |
+| `js/shops.js` | Layouts of single shops, written down by hand (none yet) |
+| `js/route.js` | The way from a shop's entrance to an area, drawn as a moving dotted line |
 | `backend/schema.sql` | Its database table: `counts` |
 
 ### Run it on your computer
@@ -187,6 +191,6 @@ Change these places to your own addresses:
 
 ### Credits and licences
 
-- Product data © Open Food Facts contributors, under the Open Database License.
+- Product data © Open Food Facts contributors, under the Open Database License; product photos under CC BY-SA.
 - The Barlow fonts are under the SIL Open Font License (`fonts/LICENSE.txt`).
 - No licence has been chosen for the code of ShelfScout yet. Until then, all rights are reserved.
