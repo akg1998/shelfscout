@@ -147,6 +147,8 @@ ${body}
       <p><a href="../#about">${esc(text.imprint)}</a></p>
     </footer>
   </div>
+  <!-- One anonymous count per visit, see js/count.js. -->
+  <script type="module">import { count } from "../js/count.js"; count("page", "${lang}/${file.replace(".html", "")}");</script>
 </body>
 </html>
 `;

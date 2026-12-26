@@ -7,6 +7,8 @@ import { getPosition, nearbyStores, distance } from "./locate.js";
 import { searchOnline } from "./online.js";
 import * as shared from "./shared.js";
 import { t, lang, setLanguage } from "./lang.js";
+import { count, countingOn, setCounting } from "./count.js";
+import { CHAINS } from "./data.js";
 
 const view = document.getElementById("view");
 const overlay = document.getElementById("overlay");
@@ -106,7 +108,9 @@ function refresh() {
 function onNavigate() {
   const route = currentRoute();
   if (TABS.includes(route.name)) ui.lastTab = route.name;
-  if (route.name === "product" && catalog.productById(route.id)) store.rememberRecent(route.id);
+  const product = route.name === "product" && catalog.productById(route.id);
+  if (product) store.rememberRecent(route.id);
+  if (product && !product.custom) count("product", route.id); // never the name of a user's own product
   ui.confirmDelete = null;
   ui.locateMessage = "";
   ui.open.clear();
@@ -147,6 +151,7 @@ function storeAdded(newStore) {
   ui.nearby = null;
   ui.locateMessage = "";
   toast(t(`You are shopping at ${store.storeLabel(newStore)}`, `Du kaufst bei ${store.storeLabel(newStore)} ein`));
+  count("store", CHAINS.includes(newStore.chain) ? newStore.chain : "Other");
   render();
   fetchShared();
 }
@@ -352,6 +357,11 @@ const actions = {
   "set-language"({ lang: choice }) {
     if (choice !== lang) setLanguage(choice);
   },
+  // The switch for anonymous counts on the About screen.
+  "toggle-counting"() {
+    setCounting(!countingOn());
+    render();
+  },
 
   // An aisle reported by other shoppers: "Correct" saves it as yours and adds your vote.
   "agree-shared"({ item, aisle }) {
@@ -359,6 +369,7 @@ const actions = {
     if (item.startsWith("p:")) store.setSpot(id, aisle, "");
     else store.setSectionAisle(id, aisle);
     share(item, aisle);
+    count("aisle", "confirmed");
     toast(t("Thanks, confirmed", "Danke, bestätigt"));
     render();
   },
@@ -440,6 +451,7 @@ const actions = {
 };
 
 function aisleSaved(aisle) {
+  if (aisle.trim()) count("aisle", "saved");
   ui.open.delete("spot-panel");
   toast(aisle.trim() ? t(`Aisle ${aisle.trim()} saved`, `Gang ${aisle.trim()} gemerkt`) : t("Saved", "Gespeichert"));
   render();
@@ -529,7 +541,23 @@ document.addEventListener("input", (event) => {
   if (event.target.id !== "q") return;
   ui.query = event.target.value;
   refresh();
+  countSearchSoon();
 });
+
+// Count a search once the user has stopped typing for two seconds. Words
+// that found nothing are sent as typed (shortened), so we learn what is
+// missing; for a search that found something only "found" is counted.
+let searchTimer;
+function countSearchSoon() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const text = ui.query.trim().toLowerCase();
+    if (text.length < 2) return;
+    const found = catalog.search(text).length > 0;
+    count("search", found ? "found" : "missed");
+    if (!found) count("miss", text.slice(0, 40));
+  }, 2000);
+}
 
 // ---- Start ------------------------------------------------------------------
 
@@ -537,6 +565,7 @@ translateFrame();
 window.addEventListener("hashchange", onNavigate);
 onNavigate();
 if (!store.state.seenIntro) openIntro();
+count("open", lang);
 selectStoreByPosition().then(fetchShared);
 shared.sendOutbox();
 

@@ -3,16 +3,11 @@
 // (see the backend folder). Only the aisle is sent: no name, no note.
 
 import { state, save } from "./store.js";
+import { SERVICE_API } from "./service.js";
 
-// Address of the sharing service. The service only answers the live app and
-// this laptop (see ALLOWED_ORIGINS in backend/worker.js), so anywhere else
-// SHARED_API is empty: nothing is shared and the app works as before.
-const LIVE_HOST = "akg1998.github.io";
-const LIVE_API = "https://shelfscout-aisles.akshayghavale17.workers.dev";
-const LOCAL_API = "http://localhost:8787"; // test service: "npm run dev" in the backend folder
-
-const host = location.hostname;
-export const SHARED_API = host === LIVE_HOST ? LIVE_API : host === "localhost" ? LOCAL_API : "";
+// Where the service is not available SHARED_API is empty: nothing is shared
+// and the app works as before.
+export const SHARED_API = SERVICE_API;
 
 // Sharing needs the service, the user's "share" switch and a store that is
 // linked to OpenStreetMap (added with "Use my current location").

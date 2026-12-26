@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "wrangler dev --local --port 8787",
     "setup-local": "wrangler d1 execute shelfscout-aisles --local --file=schema.sql",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "stats": "wrangler d1 execute shelfscout-aisles --remote --command \"SELECT kind, label, SUM(n) AS total FROM counts WHERE day >= date('now', '-30 days') GROUP BY kind, label ORDER BY kind, total DESC LIMIT 200\"",
+    "stats-days": "wrangler d1 execute shelfscout-aisles --remote --command \"SELECT day, kind, SUM(n) AS total FROM counts WHERE day >= date('now', '-30 days') GROUP BY day, kind ORDER BY day DESC, kind\""
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

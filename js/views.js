@@ -12,6 +12,8 @@ import { sections, sectionById, sectionOf, allProducts, productById, productsIn,
 import { canLocate } from "./locate.js";
 import { SHARED_API, sharingOn } from "./shared.js";
 import { t, german, lang } from "./lang.js";
+import { SERVICE_API } from "./service.js";
+import { countingOn, browserSaysNo } from "./count.js";
 
 // Make user-typed text safe to place inside HTML.
 export const esc = (text) =>
@@ -671,6 +673,21 @@ export function viewStores(ui) {
 
 // ---- About ------------------------------------------------------------------
 
+// What the anonymous counts are, and the switch to turn them off (see count.js).
+function countingNote() {
+  const state = browserSaysNo
+    ? t("Off, because your browser asks websites not to track you.", "Aus, weil dein Browser Websites bittet, dich nicht zu verfolgen.")
+    : `<button class="btn" data-action="toggle-counting" aria-pressed="${countingOn()}">
+        ${countingOn() ? t("Counting is on · switch off", "Zählung ist an · ausschalten") : t("Counting is off · switch on", "Zählung ist aus · einschalten")}
+      </button>`;
+  return `
+      <p>${t(
+        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, the chain of a store you add, and that an aisle was saved. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
+        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, die Kette eines Marktes, den du hinzufügst, und dass ein Gang gemerkt wurde. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
+      )}</p>
+      <p>${state}</p>`;
+}
+
 export function viewAbout(ui) {
   const imprint = [IMPRINT.name, IMPRINT.address, IMPRINT.email].filter(Boolean);
   const languageButton = (code, name) => `
@@ -701,8 +718,8 @@ export function viewAbout(ui) {
     <div class="card">
       <h2>${t("Privacy", "Datenschutz")}</h2>
       <p>${t(
-        "No account, no tracking, no adverts. Your stores, saved aisles and shopping list stay on this device.",
-        "Kein Konto, kein Tracking, keine Werbung. Deine Märkte, gemerkten Gänge und deine Einkaufsliste bleiben auf diesem Gerät."
+        "No account, no adverts, no user profiles. Your stores, saved aisles and shopping list stay on this device.",
+        "Kein Konto, keine Werbung, keine Nutzerprofile. Deine Märkte, gemerkten Gänge und deine Einkaufsliste bleiben auf diesem Gerät."
       )}</p>
       ${inIphoneBrowser() ? `<p>${t(
         "On an iPhone, a browser tab can lose this data after a week without a visit. To keep it, tap Share in your browser, then “Add to Home Screen”.",
@@ -716,6 +733,7 @@ export function viewAbout(ui) {
         "If “Share the aisles I save” is on, an aisle you save in a store added by location is sent to the ShelfScout sharing service together with the shop’s OpenStreetMap number and a random id that is different for every store. No name, no note and no position is sent. You can switch it off under My stores.",
         "Ist „Gemerkte Gänge teilen“ eingeschaltet, wird ein Gang, den du dir in einem per Standort hinzugefügten Markt merkst, an den ShelfScout-Dienst gesendet, zusammen mit der OpenStreetMap-Nummer des Marktes und einer zufälligen Kennung, die für jeden Markt anders ist. Name, Notiz und Standort werden nicht gesendet. Du kannst das unter „Meine Märkte“ ausschalten."
       )}</p>` : ""}
+      ${SERVICE_API ? countingNote() : ""}
       <p>${t(
         "When you tap “Search brand products online”, the words you typed are sent to Open Food Facts (openfoodfacts.org).",
         "Wenn du auf „Markenprodukte online suchen“ tippst, wird dein Suchtext an Open Food Facts (openfoodfacts.org) gesendet."
