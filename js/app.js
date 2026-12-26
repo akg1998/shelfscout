@@ -43,12 +43,13 @@ function translateFrame() {
 
 // ---- Routing ----------------------------------------------------------------
 // The address after # picks the screen: #find, #areas, #list, #about,
-// #p-<product id> or #s-<section id>.
+// #p-<product id>, #s-<section id> or #m-<shop id> (a shop's map).
 
 function currentRoute() {
   const hash = location.hash.slice(1);
   if (hash.startsWith("p-")) return { name: "product", id: hash.slice(2), tab: "find" };
   if (hash.startsWith("s-")) return { name: "section", id: hash.slice(2), tab: "areas" };
+  if (hash.startsWith("m-")) return { name: "shop", id: hash.slice(2), tab: "areas" };
   if (hash === "about") return { name: "about", tab: null };
   const name = TABS.includes(hash) ? hash : "find";
   return { name, tab: name };
@@ -63,6 +64,7 @@ function render() {
   if (route.name === "about") view.innerHTML = views.viewAbout(ui);
   if (route.name === "product") view.innerHTML = views.viewProduct(catalog.productById(route.id), ui);
   if (route.name === "section") view.innerHTML = views.viewSection(catalog.sectionById(route.id), ui);
+  if (route.name === "shop") view.innerHTML = views.viewShop(views.shopById(route.id), ui);
 
   renderFrame(route);
 }
@@ -322,6 +324,13 @@ const actions = {
   // The switch for anonymous counts on the About screen.
   "toggle-counting"() {
     setCounting(!countingOn());
+    render();
+  },
+
+  // "This is my shop" on a shop's map; an empty id means "no longer my shop".
+  "set-shop"({ id }) {
+    store.setShop(id);
+    toast(id ? t("Product pages now show this shop", "Die Produktseiten zeigen jetzt diesen Markt") : t("Shop removed", "Markt entfernt"));
     render();
   },
 

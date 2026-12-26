@@ -9,6 +9,7 @@ const EMPTY = {
   moved: {},           // corrections: { productId: sectionId } "in my store this is in another area"
   recent: [],          // last opened product ids
   seenIntro: false,    // the first-visit tutorial was shown
+  shop: "",            // id of the user's shop, if it has a map (see shops.js)
 };
 
 // Only the fields above are read. Anything else an older version of the
@@ -40,6 +41,12 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 export function markIntroSeen() {
   state.seenIntro = true;
+  save();
+}
+
+// The shop whose map the product pages show. "" = none.
+export function setShop(id) {
+  state.shop = id || "";
   save();
 }
 

@@ -7,6 +7,7 @@
 // Every text is written in both languages, side by side: t("English", "Deutsch").
 
 import { TRICKY_IDS, IMPRINT, OFFERS } from "./data.js";
+import { SHOPS } from "./shops.js";
 import { state, isOnList } from "./store.js";
 import { sections, sectionById, sectionOf, productById, productsIn, search } from "./catalog.js";
 import { t, german, lang } from "./lang.js";
@@ -94,6 +95,124 @@ function offersCard() {
         ${Object.entries(OFFERS).map(([chain, url]) => `<a class="chip" href="${url}" target="_blank" rel="noopener">${esc(chain)} ↗</a>`).join("")}
       </div>
     </div>`;
+}
+
+// ---- Shop maps ---------------------------------------------------------------
+// A few shops have a map: their layout was written down by someone who
+// walked through them (see shops.js). Everything is seen from the front of
+// the shop, by the tills, looking towards the back.
+
+export const shopById = (id) => SHOPS.find((shop) => shop.id === id) || null;
+// The shop the user picked as theirs, if it (still) has a map.
+const myShop = () => shopById(state.shop);
+
+// The parts of a shop in a fixed order, each with its name and its areas.
+function shopZones(shop) {
+  const count = shop.aisles.length;
+  return [
+    { name: t("Left wall, from the front to the back", "Linke Wand, von vorn nach hinten"), ids: shop.left },
+    { name: t("Back wall, from left to right", "Rückwand, von links nach rechts"), ids: shop.back },
+    { name: t("Right wall, from the back to the front", "Rechte Wand, von hinten nach vorn"), ids: shop.right },
+    ...shop.aisles.map((ids, i) => ({ name: t(`Aisle ${i + 1} of ${count}, counted from the left`, `Gang ${i + 1} von ${count}, von links gezählt`), ids })),
+    { name: t("At the front, by the tills", "Vorn bei den Kassen"), ids: shop.front },
+  ].filter((zone) => zone.ids.length);
+}
+
+// Where an area is in a shop, in words: ["Back wall, on the left", …].
+// Empty when the map does not show the area.
+function whereInShop(shop, sectionId) {
+  // Which third of a wall: start, middle or end.
+  const part = (ids, words) => (ids.length === 1 ? "" : words[Math.round((ids.indexOf(sectionId) / (ids.length - 1)) * 2)]);
+  const places = [];
+  if (shop.left.includes(sectionId)) {
+    places.push(t("Left wall", "Linke Wand") + part(shop.left, t([", near the front", ", halfway along", ", at the back"], [", vorn", ", in der Mitte", ", hinten"])));
+  }
+  if (shop.back.includes(sectionId)) {
+    places.push(t("Back wall", "Rückwand") + part(shop.back, t([", on the left", ", in the middle", ", on the right"], [", links", ", in der Mitte", ", rechts"])));
+  }
+  if (shop.right.includes(sectionId)) {
+    places.push(t("Right wall", "Rechte Wand") + part(shop.right, t([", at the back", ", halfway along", ", near the front"], [", hinten", ", in der Mitte", ", vorn"])));
+  }
+  shop.aisles.forEach((ids, i) => {
+    if (ids.includes(sectionId)) {
+      places.push(t(`Aisle ${i + 1} of ${shop.aisles.length}, counted from the left`, `Gang ${i + 1} von ${shop.aisles.length}, von links gezählt`));
+    }
+  });
+  if (shop.front.includes(sectionId)) places.push(t("At the front, by the tills", "Vorn bei den Kassen"));
+  return places;
+}
+
+// The map: the shop from above, with the back wall at the top and the
+// entrance at the bottom. "hereId" is the area to highlight, if any.
+function shopPlan(shop, hereId = "") {
+  const cell = (id) => {
+    const section = sectionById(id);
+    return section ? `<a class="plan-cell ${id === hereId ? "is-here" : ""}" href="#s-${id}" lang="de">${esc(section.de)}</a>` : "";
+  };
+  // What stands at the left, middle and right of the front: entrance, tills.
+  const frontSlot = (where) => `<span>${[
+    shop.entrance === where ? `<strong>${t("Entrance", "Eingang")} ↑</strong>` : "",
+    shop.checkout === where ? t("Tills", "Kassen") : "",
+  ].filter(Boolean).join(" · ")}</span>`;
+
+  return `
+    <div class="plan">
+      <div class="plan-row">${shop.back.map(cell).join("")}</div>
+      <div class="plan-mid">
+        <div class="plan-wall">${[...shop.left].reverse().map(cell).join("")}</div>
+        <div class="plan-aisles">
+          ${shop.aisles.map((ids, i) => `<div class="plan-aisle"><span class="plan-no">${i + 1}</span>${ids.map(cell).join("")}</div>`).join("")}
+        </div>
+        <div class="plan-wall">${shop.right.map(cell).join("")}</div>
+      </div>
+      ${shop.front.length ? `<div class="plan-row">${shop.front.map(cell).join("")}</div>` : ""}
+      <div class="plan-front">${frontSlot("left")}${frontSlot("middle")}${frontSlot("right")}</div>
+    </div>`;
+}
+
+// On a product or area page: where the area is. In the user's own shop when
+// its map shows the area, otherwise the usual place in words.
+function placeCard(section) {
+  const shop = myShop();
+  if (!shop) return usualPlaceCard(section);
+  const sectionId = section.id;
+  const places = whereInShop(shop, sectionId);
+  return `
+    <div class="card">
+      <p class="eyebrow">${t("In your shop", "In deinem Markt")} · ${esc(shop.name)}</p>
+      ${places.length
+        ? `<p><strong>${places.map(esc).join(` ${t("and", "und")} `)}</strong></p>${shopPlan(shop, sectionId)}`
+        : `<p class="muted">${t("The map of this shop does not show this area.", "Die Karte dieses Marktes zeigt diesen Bereich nicht.")}</p>`}
+      <a class="more" href="#m-${shop.id}">${t("The whole map", "Die ganze Karte")} ›</a>
+    </div>
+    ${places.length ? "" : usualPlaceCard(section)}`;
+}
+
+// One shop's map with everything in it listed in words.
+export function viewShop(shop, ui) {
+  const backHref = "#" + ui.lastTab;
+  if (!shop) return viewMissing(backHref);
+  const mine = state.shop === shop.id;
+  const checked = new Date(shop.checked).toLocaleDateString(german ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  return `
+    ${backLink(backHref)}
+    <h1>${esc(shop.name)}</h1>
+    <p class="lead">${t("Seen from the front of the shop, looking towards the back. Tap an area to see what you find there.", "Vom Eingangsbereich aus gesehen, mit Blick nach hinten. Tipp auf einen Bereich, um zu sehen, was es dort gibt.")}</p>
+    ${shopPlan(shop)}
+    <p class="muted">${t(`Checked in the shop on ${checked}. Not to scale. Shops rearrange their shelves from time to time.`, `Im Markt geprüft am ${checked}. Nicht maßstabsgetreu. Märkte räumen ihre Regale von Zeit zu Zeit um.`)}</p>
+    <button class="btn ${mine ? "" : "btn-primary"}" data-action="set-shop" data-id="${mine ? "" : shop.id}">
+      ${mine ? t("This is no longer my shop", "Das ist nicht mehr mein Markt") : t("This is my shop", "Das ist mein Markt")}
+    </button>
+    <p class="muted">${mine
+      ? t("Product pages show where things are in this shop.", "Die Produktseiten zeigen, wo etwas in diesem Markt steht.")
+      : t("Then every product page shows where it is in this shop.", "Dann zeigt jede Produktseite, wo das Produkt in diesem Markt steht.")}</p>
+    <h2>${t("What is where", "Was steht wo")}</h2>
+    ${shopZones(shop).map((zone) => `
+      <div class="card">
+        <p class="eyebrow">${esc(zone.name)}</p>
+        <div class="chips">${zone.ids.map(sectionById).filter(Boolean).map((section) => `<a class="chip" href="#s-${section.id}" lang="de">${esc(section.de)}</a>`).join("")}</div>
+      </div>`).join("")}`;
 }
 
 // The second line under an area's sign word.
@@ -276,7 +395,7 @@ export function viewProduct(product, ui) {
   return `${head}
     ${signBoard(section)}
     ${product.moved ? `<p class="muted">${t("You moved this product to this area.", "Du hast dieses Produkt in diesen Bereich verschoben.")}</p>` : ""}
-    ${usualPlaceCard(section)}
+    ${placeCard(section)}
     <div class="card tip"><p>${esc(product.moved ? section.tip : product.tip || section.tip)}</p></div>
     ${listButton}
     <button class="btn btn-quiet" data-action="share-product" data-id="${product.id}">${t("Share where this is", "Teilen, wo das steht")}</button>
@@ -316,6 +435,12 @@ export function viewAreas() {
       "In the order you usually walk through a German supermarket, from the entrance to the checkout. Tap an area for its sign and what you find there.",
       "In der Reihenfolge, in der du meist durch einen Supermarkt gehst, vom Eingang bis zur Kasse. Tipp auf einen Bereich für sein Schild und was es dort gibt."
     )}</p>
+    ${SHOPS.length ? `
+      <div class="card">
+        <h2>${t("Shops with a map", "Märkte mit Karte")}</h2>
+        <p class="muted">${t("For these shops someone walked through and wrote down where everything is.", "Für diese Märkte ist jemand durchgegangen und hat aufgeschrieben, wo alles steht.")}</p>
+        <div class="chips">${SHOPS.map((shop) => `<a class="chip ${state.shop === shop.id ? "is-on" : ""}" href="#m-${shop.id}">${esc(shop.name)}</a>`).join("")}</div>
+      </div>` : ""}
     ${groups.map((group) => `
       <section class="group">
         <h2>${esc(group.place)}</h2>
@@ -344,7 +469,7 @@ export function viewSection(section, ui) {
     ${backLink(backHref)}
     <h1>${esc(section.name)}</h1>
     ${signBoard(section)}
-    ${usualPlaceCard(section)}
+    ${placeCard(section)}
     <div class="card tip"><p>${esc(section.tip)}</p></div>
     ${section.id === "nonfood" ? offersCard() : ""}
     <h2>${t("What you find here", "Das findest du hier")}</h2>

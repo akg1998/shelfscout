@@ -266,6 +266,38 @@ button.row-main { border: 0; background: none; text-align: left; width: 100%; }
 .pill-warn { background: var(--warn-bg); color: var(--warn); }
 
 
+/* ---- Shop map: the shop from above, back wall at the top ------------------- */
+
+.plan {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  background: var(--floor); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.plan-row { display: flex; gap: 4px; }
+.plan-mid { display: flex; gap: 6px; height: 300px; }
+.plan-wall { flex: none; width: 38px; display: flex; flex-direction: column; gap: 4px; }
+/* The aisles in the middle stand apart, like shelves with walkways between them. */
+.plan-aisles { flex: 1; min-width: 0; display: flex; gap: 8px; padding: 8px 6px; }
+.plan-aisle { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.plan-no { font: 700 13px/1 var(--font-sign); text-align: center; color: var(--muted); }
+/* One area. It looks like its sign. */
+.plan-cell {
+  flex: 1; min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; padding: 4px 3px;
+  background: var(--sign); color: var(--sign-ink); border-radius: 3px;
+  font: 700 12px/1.1 var(--font-sign); letter-spacing: 0.03em; text-transform: uppercase;
+  text-align: center; text-decoration: none; overflow-wrap: anywhere; hyphens: auto;
+}
+.plan-row .plan-cell { min-height: 40px; }
+/* Along the side walls and in the aisles the words run upwards. */
+.plan-wall .plan-cell, .plan-aisle .plan-cell { writing-mode: vertical-rl; transform: rotate(180deg); }
+/* The area the user is looking for. */
+.plan-cell.is-here { background: var(--tag); color: var(--tag-ink); box-shadow: 0 0 0 3px var(--ink); z-index: 1; }
+.plan-front { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 14px; color: var(--muted); text-align: center; }
+.plan-front span:first-child { text-align: left; }
+.plan-front span:last-child { text-align: right; }
+.plan-front strong { color: var(--ink); }
+
+
 /* Shopping list */
 .group { display: flex; flex-direction: column; gap: 8px; }
 .check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--own); }
