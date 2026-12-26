@@ -1,9 +1,14 @@
-// Everything the user saves (the shopping list, their own products and
-// corrections) is kept on the device in localStorage. No account, no server.
+// Everything the user saves (their stores, the shopping list, their own
+// products and corrections) is kept on the device in localStorage. No
+// account, no server.
+
+import { t } from "./lang.js";
 
 const KEY = "shelfscout.v1";
 
 const EMPTY = {
+  stores: [],          // [{ id, chain, name, lat, lon, osm }]  osm = OpenStreetMap id of the shop
+  activeStoreId: null, // the store you are shopping in right now
   list: [],            // [{ id, productId, sec, text, done }]  (sec = area of an online product)
   custom: [],          // products the user added: [{ id, en, de, sec, aka }]
   moved: {},           // corrections: { productId: sectionId } "in my store this is in another area"
@@ -14,7 +19,7 @@ const EMPTY = {
 };
 
 // Only the fields above are read. Anything else an older version of the
-// app saved (stores, aisles) is left behind and disappears with the next save.
+// app saved (aisle numbers) is left behind and disappears with the next save.
 function load() {
   const state = structuredClone(EMPTY);
   try {
@@ -39,6 +44,54 @@ export function save() {
 }
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---- Stores ---------------------------------------------------------------
+// The store the user is shopping in. The app uses its chain to put brand
+// products and photos recorded for that chain first, and to link the chain's
+// weekly offers. It knows nothing about the inside of a single store.
+
+export function activeStore() {
+  return state.stores.find((store) => store.id === state.activeStoreId) || null;
+}
+
+// Select a store, adding it first if the user does not have it yet.
+// Returns { store, isNew }. The same store is never saved twice: "the same"
+// means the same shop in OpenStreetMap, or the same chain and name. (Two
+// shops that OpenStreetMap knows as different stay two stores.)
+// position is optional: { lat, lon, osm } when the store was found by location.
+export function chooseStore(chain, name, position) {
+  const clean = (text) => text.trim().toLowerCase();
+  let store =
+    state.stores.find((entry) => position?.osm && entry.osm === position.osm) ||
+    state.stores.find((entry) => entry.chain === chain && clean(entry.name) === clean(name) && !(entry.osm && position?.osm));
+  const isNew = !store;
+  if (isNew) {
+    store = { id: newId(), chain, name: name.trim() };
+    state.stores.push(store);
+  }
+  // Remember where the store is, so the app can select it when you stand in it.
+  if (position && !store.lat) Object.assign(store, { lat: position.lat, lon: position.lon });
+  if (position?.osm && !store.osm) store.osm = position.osm;
+  state.activeStoreId = store.id;
+  save();
+  return { store, isNew };
+}
+
+export function selectStore(id) {
+  state.activeStoreId = id || null;
+  save();
+}
+
+export function deleteStore(id) {
+  state.stores = state.stores.filter((store) => store.id !== id);
+  if (state.activeStoreId === id) state.activeStoreId = null;
+  save();
+}
+
+export function storeLabel(store) {
+  const chain = store.chain === "Other" ? t("Other", "Anderer Markt") : store.chain;
+  return store.name ? `${chain} ${store.name}` : chain;
+}
 
 export function markIntroSeen() {
   state.seenIntro = true;

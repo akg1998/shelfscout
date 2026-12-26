@@ -6,10 +6,11 @@
 //
 // Every text is written in both languages, side by side: t("English", "Deutsch").
 
-import { TRICKY_IDS, IMPRINT, OFFERS } from "./data.js";
+import { CHAINS, TRICKY_IDS, IMPRINT, OFFERS } from "./data.js";
 import { SHOPS } from "./shops.js";
 import { findRoute, frontSlots } from "./route.js";
-import { state, isOnList } from "./store.js";
+import { state, isOnList, activeStore, storeLabel } from "./store.js";
+import { canLocate } from "./locate.js";
 import { sections, sectionById, sectionOf, productById, productsIn, search } from "./catalog.js";
 import { t, german, lang } from "./lang.js";
 import { SERVICE_API } from "./service.js";
@@ -56,13 +57,16 @@ function onlineBlock(ui, text) {
             <span class="row-text">
               <span class="row-name">${esc(item.name)}</span>
               ${item.brand ? `<span class="row-sub">${esc(item.brand)}</span>` : ""}
-              <span class="row-where"><span class="row-sec" lang="de">${esc(sectionById(item.sec).de)}</span></span>
+              <span class="row-where">
+                ${item.listed ? `<span class="pill pill-seen">${t(`Seen at ${esc(myChain())}`, `Bei ${esc(myChain())} gesehen`)}</span>` : ""}
+                <span class="row-sec" lang="de">${esc(sectionById(item.sec).de)}</span>
+              </span>
             </span>
           </a>
           <button class="add" data-action="add-online" data-index="${i}" aria-label="${t("Add to shopping list", "Auf die Einkaufsliste")}: ${esc(item.name)}">+</button>
         </li>`).join("")}
     </ul>
-    <p class="muted">${t("Product data from Open Food Facts. The area is worked out from the food category.", "Produktdaten von Open Food Facts. Der Bereich ergibt sich aus der Produktkategorie.")}</p>`;
+    <p class="muted">${t("Product data from Open Food Facts. The area is worked out from the food category.", "Produktdaten von Open Food Facts. Der Bereich ergibt sich aus der Produktkategorie.")}${myChain() ? " " + t(`“Seen at ${esc(myChain())}” means a volunteer recorded the product there. A product without that mark may be sold there too.`, `„Bei ${esc(myChain())} gesehen“ heißt: Freiwillige haben das Produkt dort eingetragen. Ein Produkt ohne diese Marke kann es dort trotzdem geben.`) : ""}</p>`;
 }
 
 // The overhead sign: the one thing to look for in the store.
@@ -93,7 +97,9 @@ function offersCard() {
       <h2>${t("This week's offers", "Angebote der Woche")}</h2>
       <p class="muted">${t("Offers change every week, so these links go to each chain's own page.", "Angebote wechseln jede Woche, deshalb führen diese Links zur Seite der jeweiligen Kette.")}</p>
       <div class="chips">
-        ${Object.entries(OFFERS).map(([chain, url]) => `<a class="chip" href="${url}" target="_blank" rel="noopener">${esc(chain)} ↗</a>`).join("")}
+        ${Object.entries(OFFERS)
+          .sort(([a], [b]) => (b === myChain()) - (a === myChain())) // the user's own chain first
+          .map(([chain, url]) => `<a class="chip ${chain === myChain() ? "is-on" : ""}" href="${url}" target="_blank" rel="noopener">${esc(chain)} ↗</a>`).join("")}
       </div>
     </div>`;
 }
@@ -283,7 +289,7 @@ function photosBlock(product, ui) {
       ${photos.items.map((item) => `
         <figure class="photo">
           <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" width="120" height="120">
-          <figcaption>${esc(item.name)}${item.brand ? `<span>${esc(item.brand)}</span>` : ""}</figcaption>
+          <figcaption>${esc(item.name)}${item.brand ? `<span>${esc(item.brand)}</span>` : ""}${item.seen ? `<span class="pill pill-seen">${t(`Seen at ${esc(myChain())}`, `Bei ${esc(myChain())} gesehen`)}</span>` : ""}</figcaption>
         </figure>`).join("")}
     </div>
     <p class="muted">${t("Examples sold in Germany. Your shop may carry other brands. Photos © Open Food Facts contributors, CC BY-SA.", "Beispiele aus Deutschland. Dein Markt führt vielleicht andere Marken. Fotos © Open-Food-Facts-Mitwirkende, CC BY-SA.")}</p>`;
@@ -439,6 +445,12 @@ function findStart(ui) {
         <p class="muted">${t("It then opens like an app, straight from your home screen.", "Dann öffnet es sich wie eine App, direkt vom Startbildschirm.")}</p>
         <button class="btn btn-primary" data-action="install">${t("Install", "Installieren")}</button>
       </div>` : ""}
+    ${state.stores.length ? "" : `
+      <div class="card">
+        <h2>${t("Which store are you in?", "In welchem Markt bist du?")}</h2>
+        <p class="muted">${t("Optional. Brand products and photos recorded for that chain then come first.", "Freiwillig. Markenprodukte und Fotos, die für diese Kette eingetragen sind, stehen dann oben.")}</p>
+        ${storePicker(ui)}
+      </div>`}
     <a class="more" href="${lang}/">${t("All products on one page", "Alle Produkte auf einer Seite")} ›</a>
     <button class="btn btn-quiet" data-action="share-app">${t("Share ShelfScout", "ShelfScout teilen")}</button>
     ${aboutLink}`;
@@ -644,6 +656,87 @@ export function viewList() {
       </div>`}`;
 }
 
+// ---- Stores -------------------------------------------------------------------
+
+// The chain "Other" is the only chain name that needs translating.
+const chainName = (chain) => (chain === "Other" ? t("Other", "Anderer Markt") : chain);
+// The chain of the user's store, when brand products can be marked for it.
+const myChain = () => (activeStore() && activeStore().chain !== "Other" ? activeStore().chain : "");
+
+// Ways to tell the app which store you are in: by location or by chain.
+function storePicker(ui, withChains = true) {
+  const nearby = ui.nearby || [];
+  return `
+    ${canLocate ? `
+      <button class="btn btn-primary" data-action="locate" ${ui.locating ? "disabled" : ""}>
+        ${ui.locating ? t("Looking for shops near you…", "Suche Märkte in deiner Nähe …") : t("Use my current location", "Meinen Standort verwenden")}
+      </button>
+      <p class="muted">${t("Sends your position once to OpenStreetMap to list the shops around you.", "Sendet deinen Standort einmal an OpenStreetMap, um die Märkte in der Nähe aufzulisten.")}</p>` : ""}
+    ${ui.locateMessage ? `<p class="notice" role="status">${esc(ui.locateMessage)}</p>` : ""}
+    ${nearby.length ? `
+      <ul class="rows">
+        ${nearby.map((shop, i) => `
+          <li class="row">
+            <button class="row-main" data-action="add-nearby" data-index="${i}">
+              <span class="row-text">
+                <span class="row-name">${esc(shop.chain)}</span>
+                <span class="row-sub">${shop.name ? `${esc(shop.name)} · ` : ""}${shop.distance} m ${t("away", "entfernt")}${state.stores.some((store) => store.osm === shop.osm) ? ` · ${t("already saved", "schon gespeichert")}` : ""}</span>
+              </span>
+              <span class="row-arrow" aria-hidden="true">›</span>
+            </button>
+          </li>`).join("")}
+      </ul>` : ""}
+    ${withChains ? `
+      <p class="muted">${canLocate ? t("Or pick the chain:", "Oder wähl die Kette:") : t("Pick the chain:", "Wähl die Kette:")}</p>
+      <div class="chips">
+        ${CHAINS.slice(0, 8).map((chain) => `<button class="chip" data-action="quick-store" data-chain="${esc(chain)}">${esc(chain)}</button>`).join("")}
+      </div>` : ""}`;
+}
+
+// "My stores": the list of saved stores, and adding one.
+export function viewStores(ui) {
+  const active = activeStore();
+
+  const storeCard = (store) => {
+    const isActive = active?.id === store.id;
+    const offers = OFFERS[store.chain];
+    return `
+      <li class="card store ${isActive ? "is-active" : ""}">
+        <h2>${esc(storeLabel(store))}</h2>
+        ${offers ? `<a class="more" href="${offers}" target="_blank" rel="noopener">${t(`This week's offers at ${esc(store.chain)}`, `Angebote der Woche bei ${esc(store.chain)}`)} ↗</a>` : ""}
+        <div class="actions">
+          ${isActive
+            ? `<span class="pill pill-own">${t("Shopping here", "Hier kaufst du ein")}</span>`
+            : `<button class="btn btn-primary" data-action="select-store" data-id="${store.id}">${t("Shop here", "Hier einkaufen")}</button>`}
+          <button class="btn btn-quiet" data-action="delete-store" data-id="${store.id}">
+            ${ui.confirmDelete === store.id ? t("Tap again to delete", "Zum Löschen noch mal tippen") : t("Delete", "Löschen")}
+          </button>
+        </div>
+      </li>`;
+  };
+
+  return `
+    ${backLink("#" + ui.lastTab)}
+    <h1>${t("My stores", "Meine Märkte")}</h1>
+    <p class="lead">${t("Tell the app where you shop. Brand products and photos recorded for that chain then come first.", "Sag der App, wo du einkaufst. Markenprodukte und Fotos, die für diese Kette eingetragen sind, stehen dann oben.")}</p>
+    ${state.stores.length ? `
+      <ul class="stores">${state.stores.map(storeCard).join("")}</ul>
+      ${active ? `<button class="btn" data-action="select-store" data-id="">${t("I am in a different store", "Ich bin in einem anderen Markt")}</button>` : ""}` : ""}
+    <div class="card">
+      <h2>${t("Add a store", "Markt hinzufügen")}</h2>
+      ${storePicker(ui, false)}
+      <form data-form="store-add">
+        <label for="store-chain">${canLocate ? t("Or choose the chain", "Oder wähl die Kette") : t("Chain", "Kette")}</label>
+        <select id="store-chain">${CHAINS.map((chain) => `<option value="${esc(chain)}">${esc(chainName(chain))}</option>`).join("")}</select>
+        <label for="store-name">${t("Postcode or street (optional)", "Postleitzahl oder Straße (freiwillig)")}</label>
+        <input id="store-name" placeholder="${t("e.g. 60314 or Hanauer Landstraße", "z. B. 60314 oder Hanauer Landstraße")}" maxlength="40" autocomplete="off">
+        <button class="btn btn-primary">${t("Add store", "Markt hinzufügen")}</button>
+      </form>
+    </div>
+    <p class="muted">${t("The app does not know what a single store has in stock; no chain publishes that. “Seen at …” on a product means a volunteer recorded it for that chain in the open database Open Food Facts.", "Die App weiß nicht, was ein einzelner Markt vorrätig hat; das veröffentlicht keine Kette. „Bei … gesehen“ an einem Produkt heißt: Freiwillige haben es in der offenen Datenbank Open Food Facts für diese Kette eingetragen.")}</p>
+    ${aboutLink}`;
+}
+
 // ---- About ------------------------------------------------------------------
 
 // What the anonymous counts are, and the switch to turn them off (see count.js).
@@ -653,8 +746,8 @@ function countingNote() {
       </button>`;
   return `
       <p>${t(
-        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, that the app was shared or installed, and that photos, the staff card or the right-place check were used. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
-        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, dass die App geteilt oder installiert wurde und dass Fotos, die Karte fürs Personal oder die Prüfung „Bin ich hier richtig?“ genutzt wurden. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
+        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, the chain of a store you add, that the app was shared or installed, and that photos, the staff card or the right-place check were used. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
+        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, die Kette eines Marktes, den du hinzufügst, dass die App geteilt oder installiert wurde und dass Fotos, die Karte fürs Personal oder die Prüfung „Bin ich hier richtig?“ genutzt wurden. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
       )}</p>
       <p>${state}</p>`;
 }
@@ -685,8 +778,12 @@ export function viewAbout(ui) {
     <div class="card">
       <h2>${t("Privacy", "Datenschutz")}</h2>
       <p>${t(
-        "No account, no adverts, no user profiles. Your shopping list and your own products stay on this device. The app never asks for your location.",
-        "Kein Konto, keine Werbung, keine Nutzerprofile. Deine Einkaufsliste und deine eigenen Produkte bleiben auf diesem Gerät. Die App fragt nie nach deinem Standort."
+        "No account, no adverts, no user profiles. Your stores, your shopping list and your own products stay on this device.",
+        "Kein Konto, keine Werbung, keine Nutzerprofile. Deine Märkte, deine Einkaufsliste und deine eigenen Produkte bleiben auf diesem Gerät."
+      )}</p>
+      <p>${t(
+        "Your position is read when you tap “Use my current location”. It is sent once to the OpenStreetMap Overpass service (overpass-api.de) to list nearby shops, and is saved with the store on this device. If you have allowed location, the app also reads it when it opens, to select the saved store you are standing in; that position is not sent anywhere.",
+        "Dein Standort wird gelesen, wenn du auf „Meinen Standort verwenden“ tippst. Er wird einmal an den Overpass-Dienst von OpenStreetMap (overpass-api.de) gesendet, um Märkte in der Nähe aufzulisten, und mit dem Markt auf diesem Gerät gespeichert. Hast du den Standort erlaubt, liest die App ihn auch beim Öffnen, um den gespeicherten Markt auszuwählen, in dem du stehst; dieser Standort wird nirgendwohin gesendet."
       )}</p>
       ${inIphoneBrowser() ? `<p>${t(
         "On an iPhone, a browser tab can lose this data after a week without a visit. To keep it, tap Share in your browser, then “Add to Home Screen”.",
@@ -703,8 +800,8 @@ export function viewAbout(ui) {
         "Wenn du auf „Markenprodukte online suchen“ tippst, wird dein Suchtext an Open Food Facts (openfoodfacts.org) gesendet."
       )}</p>
       <p>${t(
-        "Product data and photos © Open Food Facts contributors.",
-        "Produktdaten und Fotos © Open-Food-Facts-Mitwirkende."
+        "Store data © OpenStreetMap contributors. Product data and photos © Open Food Facts contributors.",
+        "Marktdaten © OpenStreetMap-Mitwirkende. Produktdaten und Fotos © Open-Food-Facts-Mitwirkende."
       )}</p>
     </div>
     <div class="card">

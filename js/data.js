@@ -668,6 +668,12 @@ export const TRICKY_IDS = [
   "still-water", "tofu", "coconut-milk", "bottle-return-machine",
 ];
 
+// Store chains offered when choosing a store. The first eight show as buttons.
+export const CHAINS = [
+  "Edeka", "Rewe", "Lidl", "Aldi Süd", "Aldi Nord", "Penny", "Netto", "Kaufland",
+  "Norma", "tegut", "Globus", "Other",
+];
+
 // Official weekly-offer page of each chain. Offers and special items change
 // every week, so the app links to the source instead of copying it.
 export const OFFERS = {

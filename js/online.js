@@ -9,6 +9,14 @@ import { normalize } from "./search.js";
 
 const SEARCH_URL = "https://search.openfoodfacts.org/search";
 
+// Open Food Facts also records in which shops volunteers saw a product. That
+// record is far from complete, so it is used to put products of the user's
+// chain first, never to hide the others. Chain name -> shop word in the database.
+const STORE_WORDS = {
+  "Edeka": "edeka", "Rewe": "rewe", "Lidl": "lidl", "Aldi Süd": "aldi", "Aldi Nord": "aldi", "Penny": "penny",
+  "Netto": "netto", "Kaufland": "kaufland", "Norma": "norma", "tegut": "tegut", "Globus": "globus",
+};
+
 // Open Food Facts category -> store area. Checked from top to bottom, first
 // hit wins, so the specific rules (frozen, canned) stand above general ones.
 // A rule with null means "too unclear, do not show". The rules were checked
@@ -95,29 +103,51 @@ async function fetchProducts(text) {
   return products;
 }
 
-// Real products matching `query`: [{ id, name, brand, sec }].
-export async function searchOnline(query) {
-  return (await fetchProducts(query)).slice(0, 10);
+// Real products matching `query`: [{ id, name, brand, sec, listed }].
+// listed = true when the database records the product for the user's chain;
+// those come first.
+export async function searchOnline(query, chain) {
+  const word = STORE_WORDS[chain];
+  const [inChain, all] = await Promise.all([
+    word ? fetchProducts(`${query} stores:"${word}"`).catch(() => []) : [],
+    fetchProducts(query),
+  ]);
+  const listedIds = new Set(inChain.map((product) => product.id));
+  const rest = all.filter((product) => !listedIds.has(product.id));
+  return [...inChain.map((product) => ({ ...product, listed: true })), ...rest].slice(0, 10);
 }
 
 // Photos of a product as sold in Germany: [{ name, brand, image }], one per
 // brand, at most six. Only products whose name contains the word that names
 // the thing are shown (in German the last word: "Frische Hefe" -> "hefe"):
-// a wrong picture is worse than none.
-export async function fetchPhotos(germanName) {
+// a wrong picture is worse than none. Products recorded for the user's chain
+// come first and carry seen = true.
+export async function fetchPhotos(germanName, chain) {
   // "Pfirsiche & Nektarinen" -> "Pfirsiche", "Blätterteig (TK)" -> "Blätterteig"
   const text = germanName.split(/[&(,]/)[0].trim();
   const key = normalize(text).split(" ").filter((word) => word.length >= 4).pop() || normalize(text);
-  const hits = await askDatabase(text, "code,product_name,brands,image_front_small_url");
+  const fields = "code,product_name,brands,image_front_small_url";
+  const word = STORE_WORDS[chain];
+  const [inChain, all] = await Promise.all([
+    word ? askDatabase(`${text} stores:"${word}"`, fields).catch(() => []) : [],
+    askDatabase(text, fields),
+  ]);
+  const seenCodes = new Set(inChain.map((hit) => hit.code));
+  const hits = [...inChain, ...all.filter((hit) => !seenCodes.has(hit.code))];
+
+  // With a chain chosen, a product that carries another chain's name is that
+  // chain's own brand: the user will not find it in their store.
+  const otherChains = word ? [...new Set(Object.values(STORE_WORDS))].filter((other) => other !== word) : [];
 
   const brands = new Set();
   const photos = [];
   for (const hit of hits) {
     const name = (hit.product_name || "").trim();
     const brand = tidyBrand(hit.brands);
+    if (otherChains.some((other) => `${brand} ${name}`.toLowerCase().includes(other))) continue;
     if (!name || !hit.image_front_small_url || !normalize(name).includes(key) || brands.has(brand.toLowerCase())) continue;
     brands.add(brand.toLowerCase());
-    photos.push({ name: name.length > 44 ? name.slice(0, 42) + "…" : name, brand, image: hit.image_front_small_url });
+    photos.push({ name: name.length > 44 ? name.slice(0, 42) + "…" : name, brand, image: hit.image_front_small_url, seen: seenCodes.has(hit.code) });
     if (photos.length === 6) break;
   }
   return photos;

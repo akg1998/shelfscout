@@ -15,6 +15,7 @@ const COUNTS = {
   product: /^[a-z0-9-]{1,60}$/,             // product looked at in the app
   search: /^(found|missed)$/,               // a search gave results or none
   miss: /^[\p{L}\p{N} &'.,\/-]{2,40}$/u,    // the words a search could not find
+  store: /^[\p{L}\p{N} .-]{1,20}$/u,        // chain of a store that was added
   share: /^(app|product)$/,                 // a Share button was tapped
   install: /^done$/,                        // the app was installed
   use: /^(photos|staff|check)$/,            // a help feature on a product page was used

@@ -4,9 +4,10 @@ import * as store from "./store.js";
 import * as catalog from "./catalog.js";
 import * as views from "./views.js";
 import { searchOnline, fetchPhotos } from "./online.js";
+import { getPosition, nearbyStores, distance } from "./locate.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
-import { germanSlug } from "./data.js";
+import { CHAINS, germanSlug } from "./data.js";
 import { drawRoutes } from "./route.js";
 
 const view = document.getElementById("view");
@@ -19,6 +20,11 @@ const ui = {
   query: "",            // text in the search box
   lastTab: "find",      // where "Back" leads
   open: new Set(),      // ids of fold-out panels that are open
+  confirmDelete: null,  // store id waiting for a second tap on Delete
+  locating: false,      // true while looking up the position
+  locateMessage: "",    // what went wrong with the lookup, if anything
+  here: null,           // last known position { lat, lon }
+  nearby: null,         // shops found around `here`
   online: null,         // brand-product search: { query, loading, error, items }
   canInstall: false,    // true while the browser offers to install the app
   photos: null,         // photos of one product: { id, loading, error, items }
@@ -37,6 +43,8 @@ function translateFrame() {
     if (element) element.textContent = text;
   };
   document.documentElement.lang = lang;
+  set(".store-chip-label", t("Shopping at", "Du bist bei"));
+  document.querySelector(".store-chip")?.setAttribute("aria-label", t("Choose your store", "Markt wählen"));
   set("[data-tab='find'] .tab-text", t("Find", "Suchen"));
   set("[data-tab='areas'] .tab-text", t("Areas", "Bereiche"));
   set("[data-tab='list'] .tab-text", t("List", "Liste"));
@@ -48,7 +56,7 @@ function translateFrame() {
 }
 
 // ---- Routing ----------------------------------------------------------------
-// The address after # picks the screen: #find, #areas, #list, #about,
+// The address after # picks the screen: #find, #areas, #list, #stores, #about,
 // #p-<product id>, #s-<section id> or #m-<shop id> (a shop's map).
 
 function currentRoute() {
@@ -56,7 +64,7 @@ function currentRoute() {
   if (hash.startsWith("p-")) return { name: "product", id: hash.slice(2), tab: "find" };
   if (hash.startsWith("s-")) return { name: "section", id: hash.slice(2), tab: "areas" };
   if (hash.startsWith("m-")) return { name: "shop", id: hash.slice(2), tab: "areas" };
-  if (hash === "about") return { name: "about", tab: null };
+  if (hash === "stores" || hash === "about") return { name: hash, tab: null };
   const name = TABS.includes(hash) ? hash : "find";
   return { name, tab: name };
 }
@@ -67,6 +75,7 @@ function render() {
   if (route.name === "find") view.innerHTML = views.viewFind(ui);
   if (route.name === "areas") view.innerHTML = views.viewAreas();
   if (route.name === "list") view.innerHTML = views.viewList();
+  if (route.name === "stores") view.innerHTML = views.viewStores(ui);
   if (route.name === "about") view.innerHTML = views.viewAbout(ui);
   if (route.name === "product") view.innerHTML = views.viewProduct(catalog.productById(route.id), ui);
   if (route.name === "section") view.innerHTML = views.viewSection(catalog.sectionById(route.id), ui);
@@ -76,8 +85,13 @@ function render() {
   drawRoutes(); // the dotted way on a shop map, if the screen shows one
 }
 
-// Tab highlight and list counter.
+// Header chip, tab highlight and list counter.
 function renderFrame(route = currentRoute()) {
+  // The chip is skipped if an older index.html without it is still on the phone.
+  const chip = document.getElementById("store-chip");
+  const active = store.activeStore();
+  if (chip) chip.textContent = active ? store.storeLabel(active) : t("Choose store", "Markt wählen");
+
   const open = store.state.list.filter((item) => !item.done).length;
   const badge = document.getElementById("list-count");
   badge.textContent = open;
@@ -108,6 +122,8 @@ function onNavigate() {
   const product = route.name === "product" && catalog.productById(route.id);
   if (product) store.rememberRecent(route.id);
   if (product && !product.custom) count("product", route.id); // never the name of a user's own product
+  ui.confirmDelete = null;
+  ui.locateMessage = "";
   ui.open.clear();
   ui.checked = "";
   if (ui.photos?.id !== route.id) ui.photos = null;
@@ -145,6 +161,80 @@ function showLarge(text) {
   overlay.querySelector("[data-action='close-overlay']").focus();
 }
 
+// ---- Stores ---------------------------------------------------------------------
+
+// A store was picked in the store picker. It is added unless the user has
+// it already, and then the app goes back to where the user came from.
+function pickStore(chain, name, position) {
+  const { store: chosen, isNew } = store.chooseStore(chain, name, position);
+  const label = store.storeLabel(chosen);
+  ui.nearby = null;
+  ui.locateMessage = "";
+  toast(isNew
+    ? t(`You are shopping at ${label}`, `Du kaufst bei ${label} ein`)
+    : t(`${label} was already saved. You are shopping there now.`, `${label} war schon gespeichert. Du kaufst jetzt dort ein.`));
+  if (isNew) count("store", CHAINS.includes(chosen.chain) ? chosen.chain : "Other");
+  if (currentRoute().name === "stores") location.hash = "#" + ui.lastTab;
+  else render();
+}
+
+// Ask the phone for its position, then look up the shops around it.
+async function locate() {
+  ui.locating = true;
+  ui.locateMessage = "";
+  ui.nearby = null;
+  refresh();
+
+  try {
+    ui.here = await getPosition();
+  } catch (error) {
+    ui.locateMessage = error.code === 1
+      ? t("Location is switched off for this app. Choose the chain instead.", "Der Standort ist für diese App ausgeschaltet. Wähl stattdessen die Kette.")
+      : t("Could not get your location. Choose the chain instead.", "Dein Standort ließ sich nicht ermitteln. Wähl stattdessen die Kette.");
+  }
+
+  if (ui.here && !ui.locateMessage) {
+    try {
+      ui.nearby = await nearbyStores(ui.here);
+      // Standing in a store: the nearest shop is right here and the next one
+      // is clearly farther away. Then there is nothing to choose from.
+      const [nearest, next] = ui.nearby;
+      if (nearest && nearest.distance <= 80 && (!next || next.distance >= 200)) {
+        ui.locating = false;
+        return pickStore(nearest.chain, nearest.name, nearest);
+      }
+      if (!ui.nearby.length) ui.locateMessage = t("No supermarket found within 600 m. Choose the chain instead.", "Kein Supermarkt im Umkreis von 600 m gefunden. Wähl stattdessen die Kette.");
+    } catch {
+      // Weak signal inside the store is common: keep the position anyway.
+      ui.locateMessage = t(
+        "Could not load the shop list (no signal?). Choose the chain; your position is saved with it.",
+        "Die Marktliste ließ sich nicht laden (kein Empfang?). Wähl die Kette; dein Standort wird mit gespeichert."
+      );
+    }
+  }
+
+  ui.locating = false;
+  refresh();
+}
+
+// If location is already allowed and you stand in a saved store, select it.
+async function selectStoreByPosition() {
+  try {
+    if (!store.state.stores.some((entry) => entry.lat)) return;
+    const permission = await navigator.permissions.query({ name: "geolocation" });
+    if (permission.state !== "granted") return;
+    const here = await getPosition();
+    const close = store.state.stores.find((entry) => entry.lat && distance(here, entry) < 200);
+    if (close && close.id !== store.state.activeStoreId) {
+      store.selectStore(close.id);
+      toast(t(`You are at ${store.storeLabel(close)}`, `Du bist bei ${store.storeLabel(close)}`));
+      refresh();
+    }
+  } catch {
+    // No permission or no position: nothing to do.
+  }
+}
+
 // ---- Help at the shelf -----------------------------------------------------------
 
 // Fetch example photos of a product and show them (see online.js).
@@ -157,7 +247,7 @@ async function loadPhotos(product) {
   render();
   let result;
   try {
-    result = { id: product.id, items: await fetchPhotos(product.de || product.en) };
+    result = { id: product.id, items: await fetchPhotos(product.de || product.en, store.activeStore()?.chain) };
   } catch {
     result = { id: product.id, error: t("The photos did not load. Try again in a moment.", "Die Fotos ließen sich nicht laden. Versuch es gleich noch einmal."), items: [] };
   }
@@ -258,7 +348,7 @@ async function searchBrands() {
   refresh();
   let result;
   try {
-    result = { query, items: await searchOnline(query) };
+    result = { query, items: await searchOnline(query, store.activeStore()?.chain) };
   } catch {
     result = { query, error: t("Brand search did not answer. Try again in a moment.", "Die Markensuche antwortet nicht. Versuch es gleich noch einmal."), items: [] };
   }
@@ -343,6 +433,32 @@ const actions = {
     store.addToList(null, item.brand ? `${item.name} (${item.brand})` : item.name, item.sec);
     toast(ADDED);
     renderFrame();
+  },
+
+  // Stores
+  locate,
+  "quick-store"({ chain }) {
+    pickStore(chain, "", ui.here);
+  },
+  "add-nearby"({ index }) {
+    const shop = ui.nearby?.[index];
+    if (shop) pickStore(shop.chain, shop.name, shop);
+  },
+  "select-store"({ id }) {
+    store.selectStore(id);
+    ui.photos = null; // photos depend on the chain
+    render();
+  },
+  "delete-store"({ id }) {
+    // First tap asks, second tap deletes.
+    if (ui.confirmDelete === id) {
+      store.deleteStore(id);
+      ui.confirmDelete = null;
+      toast(t("Store deleted", "Markt gelöscht"));
+    } else {
+      ui.confirmDelete = id;
+    }
+    render();
   },
 
   // Tutorial
@@ -447,6 +563,9 @@ const forms = {
     render();
     document.getElementById("list-input").focus();
   },
+  "store-add"() {
+    pickStore(value("store-chain"), value("store-name"), ui.here);
+  },
   move({ id }) {
     store.moveProduct(id, value("move-sec"));
     catalog.refreshCatalog();
@@ -511,6 +630,7 @@ onNavigate();
 // followed a link to one product gets that answer first, the tutorial later.
 if (!store.state.seenIntro && currentRoute().name === "find") openIntro();
 count("open", lang);
+selectStoreByPosition();
 
 // Offline support. Only works on https or localhost; anywhere else the app
 // simply runs without it.
