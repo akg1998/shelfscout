@@ -1,7 +1,7 @@
 {
   "name": "shelfscout-aisles",
   "version": "1.0.0",
-  "description": "Shared aisles service for ShelfScout (Cloudflare Workers + D1).",
+  "description": "Online service for ShelfScout: anonymous usage counts (Cloudflare Workers + D1).",
   "private": true,
   "type": "module",
   "scripts": {

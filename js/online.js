@@ -7,14 +7,6 @@
 
 const SEARCH_URL = "https://search.openfoodfacts.org/search";
 
-// Open Food Facts also records in which shops volunteers saw a product. That
-// record is far from complete, so it is used to put products of the user's
-// chain first, never to hide the others. Chain name -> shop word in the database.
-const STORE_WORDS = {
-  "Edeka": "edeka", "Rewe": "rewe", "Lidl": "lidl", "Aldi Süd": "aldi", "Aldi Nord": "aldi", "Penny": "penny",
-  "Netto": "netto", "Kaufland": "kaufland", "Norma": "norma", "tegut": "tegut", "Globus": "globus",
-};
-
 // Open Food Facts category -> store area. Checked from top to bottom, first
 // hit wins, so the specific rules (frozen, canned) stand above general ones.
 // A rule with null means "too unclear, do not show". The rules were checked
@@ -96,16 +88,7 @@ async function fetchProducts(text) {
   return products;
 }
 
-// Real products matching `query`: [{ id, name, brand, sec, listed }].
-// listed = true when the database records the product for the user's chain;
-// those come first.
-export async function searchOnline(query, chain) {
-  const word = STORE_WORDS[chain];
-  const [inChain, all] = await Promise.all([
-    word ? fetchProducts(`${query} stores:"${word}"`).catch(() => []) : [],
-    fetchProducts(query),
-  ]);
-  const listedIds = new Set(inChain.map((product) => product.id));
-  const rest = all.filter((product) => !listedIds.has(product.id));
-  return [...inChain.map((product) => ({ ...product, listed: true })), ...rest].slice(0, 10);
+// Real products matching `query`: [{ id, name, brand, sec }].
+export async function searchOnline(query) {
+  return (await fetchProducts(query)).slice(0, 10);
 }

@@ -1,4 +1,4 @@
-# Settings for the shared aisles service on Cloudflare Workers.
+# Settings for the ShelfScout online service (anonymous usage counts) on Cloudflare Workers.
 name = "shelfscout-aisles"
 main = "worker.js"
 compatibility_date = "2026-06-01"
