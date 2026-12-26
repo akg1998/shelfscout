@@ -332,6 +332,12 @@ button.row-main { border: 0; background: none; text-align: left; width: 100%; }
 
 /* ---- Help at the shelf: photos, the right-place check ---------------------- */
 
+/* "Find by photo or barcode": a button that opens the camera. */
+.photo-find { gap: 10px; cursor: pointer; }
+.photo-find svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.photo-find:focus-within { outline: 3px solid var(--tag); outline-offset: 2px; }
+.notice-ok { background: var(--own-bg); color: var(--own); }
+
 /* A strip of product photos to swipe through. */
 .photos { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .photo { flex: none; width: 124px; margin: 0; display: flex; flex-direction: column; gap: 4px; }

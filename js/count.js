@@ -12,7 +12,7 @@
 //   store    Edeka                  the chain of a store that was added
 //   share    app | product        a Share button was tapped
 //   install  done                   the app was installed from the Install button
-//   use      photos | staff | check a help feature on a product page was used
+//   use      photos | staff | check | photo | barcode   a help feature was used
 
 import { SERVICE_API } from "./service.js";
 

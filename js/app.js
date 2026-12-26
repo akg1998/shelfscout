@@ -3,7 +3,8 @@
 import * as store from "./store.js";
 import * as catalog from "./catalog.js";
 import * as views from "./views.js";
-import { searchOnline, fetchPhotos } from "./online.js";
+import { searchOnline, fetchPhotos, lookUpBarcode } from "./online.js";
+import { readBarcode, recognise } from "./photo.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
@@ -29,6 +30,7 @@ const ui = {
   canInstall: false,    // true while the browser offers to install the app
   photos: null,         // photos of one product: { id, loading, error, items }
   checked: "",          // area picked in "Am I in the right place?"
+  photoFind: null,      // search by photo: { loading } or { note } or { error }
 };
 
 const TABS = ["find", "areas", "list"];
@@ -257,6 +259,63 @@ async function loadPhotos(product) {
     render();
   }
 }
+
+// ---- Find by photo ----------------------------------------------------------------
+
+// The user took a photo of a product or its barcode. Work out what it is
+// and put that into the search, saying what was understood.
+async function findByPhoto(file) {
+  ui.query = "";
+  ui.photoFind = { loading: true };
+  render();
+
+  try {
+    let words = [];
+    let label = "";
+    const code = await readBarcode(file);
+    if (code) {
+      count("use", "barcode");
+      const product = await lookUpBarcode(code);
+      if (product) {
+        words = [product.name];
+        label = product.brand ? `${product.name} (${product.brand})` : product.name;
+      }
+    }
+    if (!words.length) {
+      count("use", "photo");
+      const seen = await recognise(file);
+      words = [seen.de, seen.en].filter(Boolean);
+      label = words.join(" / ");
+    }
+
+    if (!words.length) {
+      ui.photoFind = { error: t("Could not tell what this is. Try again closer to the product, or type the name on the pack.", "Das ließ sich nicht erkennen. Versuch es näher am Produkt oder tipp den Namen von der Packung ein.") };
+    } else {
+      // Search with the first word the app really knows; otherwise the closest results.
+      const known = words.find((word) => {
+        const hits = catalog.search(word);
+        return hits.length && !hits[0].loose;
+      });
+      ui.query = known || words[0];
+      ui.photoFind = { note: t(`Your photo looks like: ${label}`, `Dein Foto zeigt wohl: ${label}`) };
+    }
+  } catch (error) {
+    ui.photoFind = {
+      error: !navigator.onLine ? t("You are offline. Photo search needs a connection.", "Du bist offline. Die Fotosuche braucht eine Verbindung.")
+        : error.status === 429 ? t("Photo search is used up for today. Please type the name instead.", "Die Fotosuche ist für heute aufgebraucht. Bitte tipp den Namen ein.")
+        : t("Photo search did not answer. Try again in a moment, or type the name.", "Die Fotosuche antwortet nicht. Versuch es gleich noch einmal oder tipp den Namen ein."),
+    };
+  }
+  render();
+}
+
+// The camera button is a file field; it reports the photo with "change".
+document.addEventListener("change", (event) => {
+  if (event.target.id !== "photo-input") return;
+  const file = event.target.files[0];
+  event.target.value = ""; // so the same photo can be chosen again
+  if (file) findByPhoto(file);
+});
 
 // ---- Sharing and installing -----------------------------------------------------
 
@@ -594,6 +653,7 @@ document.addEventListener("submit", (event) => {
 document.addEventListener("input", (event) => {
   if (event.target.id !== "q") return;
   ui.query = event.target.value;
+  ui.photoFind = null; // the user types now: the photo's answer is no longer the topic
   refresh();
   countSearchSoon();
 });

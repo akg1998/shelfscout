@@ -1,4 +1,4 @@
-# Settings for the ShelfScout online service (anonymous usage counts) on Cloudflare Workers.
+# Settings for the ShelfScout online service (usage counts and photo search) on Cloudflare Workers.
 name = "shelfscout-aisles"
 main = "worker.js"
 compatibility_date = "2026-06-01"
@@ -9,3 +9,7 @@ compatibility_date = "2026-06-01"
 binding = "DB"
 database_name = "shelfscout-aisles"
 database_id = "c2941824-bcf7-4c46-857d-8f2535d1e37b"
+
+# Cloudflare's own AI, used to name the product in a photo (see worker.js).
+[ai]
+binding = "AI"

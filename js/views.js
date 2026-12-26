@@ -15,6 +15,7 @@ import { sections, sectionById, sectionOf, productById, productsIn, search } fro
 import { t, german, lang } from "./lang.js";
 import { SERVICE_API } from "./service.js";
 import { countingOn } from "./count.js";
+import { canUsePhotos } from "./photo.js";
 
 // Make user-typed text safe to place inside HTML.
 export const esc = (text) =>
@@ -397,22 +398,42 @@ export function viewFind(ui) {
         <button type="button" class="search-clear" data-action="clear-search" aria-label="${t("Clear search", "Suche leeren")}">×</button>
       </form>
     </div>
+    ${canUsePhotos ? `
+      <label class="btn btn-wide photo-find">
+        <input id="photo-input" type="file" accept="image/*" capture="environment" class="visually-hidden">
+        ${ICON_CAMERA}${t("Find by photo or barcode", "Per Foto oder Barcode finden")}
+      </label>` : ""}
     <div id="results">${findResults(ui)}</div>`;
+}
+
+// The camera of the "Find by photo" button.
+const ICON_CAMERA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+
+// What a search by photo is doing or has understood (see findByPhoto in app.js).
+function photoLine(ui) {
+  const photo = ui.photoFind;
+  if (!photo) {
+    return canUsePhotos && !ui.query ? `<p class="muted">${t("Photograph one product or its barcode. A barcode is read on your phone. A photo is sent to an AI service to be recognised and is not stored.", "Fotografier ein Produkt oder seinen Barcode. Ein Barcode wird auf deinem Handy gelesen. Ein Foto wird zum Erkennen an einen KI-Dienst gesendet und nicht gespeichert.")}</p>` : "";
+  }
+  if (photo.loading) return `<p class="muted" role="status">${t("Looking at your photo…", "Sehe mir dein Foto an …")}</p>`;
+  if (photo.error) return `<p class="notice" role="status">${esc(photo.error)}</p>`;
+  return `<p class="notice notice-ok" role="status">${esc(photo.note)}. ${t("If that is wrong, type the name instead.", "Falls das nicht stimmt, tipp den Namen ein.")}</p>`;
 }
 
 // The part below the search box. Re-drawn on every keystroke.
 export function findResults(ui) {
   const text = ui.query.trim();
-  if (!text) return findStart(ui);
+  if (!text) return photoLine(ui) + findStart(ui);
 
   const hits = search(text);
   // Loose results fit only part of the search, and the screen says so.
   const looseNote = hits[0]?.loose
     ? `<p class="muted">${t(`Nothing matches “${esc(text)}” exactly. These come closest:`, `Nichts passt genau zu „${esc(text)}“. Am nächsten kommt:`)}</p>`
     : "";
-  if (hits.length) return `${looseNote}${productList(hits)}${onlineBlock(ui, text)}`;
+  if (hits.length) return `${photoLine(ui)}${looseNote}${productList(hits)}${onlineBlock(ui, text)}`;
 
   return `
+    ${photoLine(ui)}
     <div class="card">
       <h2>${t(`No match for “${esc(text)}”`, `Kein Treffer für „${esc(text)}“`)}</h2>
       <p class="muted">${t("Check the spelling, or type the German word printed on the package.", "Prüf die Schreibweise oder tipp das Wort ein, das auf der Packung steht.")}</p>
@@ -746,8 +767,8 @@ function countingNote() {
       </button>`;
   return `
       <p>${t(
-        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, the chain of a store you add, that the app was shared or installed, and that photos, the staff card or the right-place check were used. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
-        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, die Kette eines Marktes, den du hinzufügst, dass die App geteilt oder installiert wurde und dass Fotos, die Karte fürs Personal oder die Prüfung „Bin ich hier richtig?“ genutzt wurden. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
+        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, the chain of a store you add, that the app was shared or installed, and that photos, the staff card, the right-place check or the search by photo were used. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
+        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, die Kette eines Marktes, den du hinzufügst, dass die App geteilt oder installiert wurde und dass Fotos, die Karte fürs Personal, die Prüfung „Bin ich hier richtig?“ oder die Suche per Foto genutzt wurden. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
       )}</p>
       <p>${state}</p>`;
 }
@@ -771,6 +792,10 @@ export function viewAbout(ui) {
         "<strong>Wo dieser Bereich im Markt ist:</strong> Der übliche Platz ist typisch für deutsche Supermärkte. Jeder Markt ist etwas anders aufgebaut, und keine deutsche Kette veröffentlicht Regalplätze oder aktuelle Bestände. Verlass dich deshalb auf das Schild."
       )}</p>
       <p>${t(
+        "<strong>Search by photo:</strong> an AI model names the product in your photo. It is usually right for a clear photo of one product, but it can be wrong, so the app always shows what it understood.",
+        "<strong>Suche per Foto:</strong> Ein KI-Modell benennt das Produkt auf deinem Foto. Bei einem klaren Foto von einem Produkt stimmt das meistens, es kann aber falsch sein. Deshalb zeigt die App immer, was sie verstanden hat."
+      )}</p>
+      <p>${t(
         "<strong>Brand products:</strong> looked up in Open Food Facts, an open product database. Products that cannot be placed clearly are left out.",
         "<strong>Markenprodukte:</strong> aus Open Food Facts, einer offenen Produktdatenbank. Produkte, die sich nicht klar zuordnen lassen, werden weggelassen."
       )}</p>
@@ -790,6 +815,10 @@ export function viewAbout(ui) {
         "Auf dem iPhone kann ein Browser-Tab diese Daten nach einer Woche ohne Besuch verlieren. Damit sie bleiben, tipp im Browser auf Teilen und dann auf „Zum Home-Bildschirm“."
       )}</p>` : ""}
       ${SERVICE_API ? countingNote() : ""}
+      ${canUsePhotos ? `<p>${t(
+        "When you use “Find by photo or barcode”, a barcode is read on your phone and only its number is sent to Open Food Facts. Without a barcode, a small copy of your photo is sent to the ShelfScout service and on to an AI model at Cloudflare, which names the product. The service does not store the photo. Do not photograph people.",
+        "Wenn du „Per Foto oder Barcode finden“ nutzt, wird ein Barcode auf deinem Handy gelesen, und nur seine Nummer wird an Open Food Facts gesendet. Ohne Barcode wird eine kleine Kopie deines Fotos an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das das Produkt benennt. Der Dienst speichert das Foto nicht. Fotografier keine Personen."
+      )}</p>` : ""}
       <p>${t(
         "When you tap “Show photos of this product”, the name of that product is sent to Open Food Facts (openfoodfacts.org) and the photos load from there. After the first tap, photos load on every product page you open.",
         "Wenn du auf „Fotos von diesem Produkt zeigen“ tippst, wird der Name dieses Produkts an Open Food Facts (openfoodfacts.org) gesendet, und die Fotos werden von dort geladen. Nach dem ersten Tipp laden die Fotos auf jeder Produktseite, die du öffnest."

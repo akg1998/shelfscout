@@ -152,3 +152,14 @@ export async function fetchPhotos(germanName, chain) {
   }
   return photos;
 }
+
+// A packaged product by its barcode: { name, brand } or null when the
+// database does not know the code.
+export async function lookUpBarcode(code) {
+  const address = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_de,brands`;
+  const response = await fetch(address, { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error("Barcode lookup failed");
+  const { status, product } = await response.json();
+  const name = status === 1 ? (product?.product_name_de || product?.product_name || "").trim() : "";
+  return name ? { name, brand: (product.brands || "").split(",")[0].trim() } : null;
+}

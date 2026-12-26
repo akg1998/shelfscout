@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --local --port 8787",
+    "dev": "wrangler dev --port 8787",
     "setup-local": "wrangler d1 execute shelfscout-aisles --local --file=schema.sql",
     "deploy": "wrangler deploy",
     "stats": "wrangler d1 execute shelfscout-aisles --remote --command \"SELECT kind, label, SUM(n) AS total FROM counts WHERE day >= date('now', '-30 days') GROUP BY kind, label ORDER BY kind, total DESC LIMIT 200\"",
