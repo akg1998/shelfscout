@@ -5,6 +5,7 @@ import * as catalog from "./catalog.js";
 import * as views from "./views.js";
 import { searchOnline, fetchPhotos, lookUpBarcode } from "./online.js";
 import { readBarcode, recognise } from "./photo.js";
+import { canHelp, askHelper } from "./helper.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
@@ -31,6 +32,7 @@ const ui = {
   photos: null,         // photos of one product: { id, loading, error, items }
   checked: "",          // area picked in "Am I in the right place?"
   photoFind: null,      // search by photo: { loading } or { note } or { error }
+  helper: null,         // the search helper: { query, loading } or { query, answer }
 };
 
 const TABS = ["find", "areas", "list"];
@@ -260,6 +262,42 @@ async function loadPhotos(product) {
   }
 }
 
+// ---- Search helper ------------------------------------------------------------------
+
+// When the app has no entry for what was typed, ask the helper once the
+// user has stopped typing for a moment (see helper.js).
+let helperTimer;
+function helpSoon() {
+  clearTimeout(helperTimer);
+  const text = ui.query.trim();
+  if (ui.helper?.query !== text) ui.helper = null;
+  if (!canHelp || text.length < 3) return;
+  const hits = catalog.search(text);
+  if (hits.length && !hits[0].loose) return; // the app knows this one
+  helperTimer = setTimeout(() => runHelper(text), 900);
+}
+
+async function runHelper(text) {
+  if (ui.query.trim() !== text || !navigator.onLine) return;
+  ui.helper = { query: text, loading: true };
+  refresh();
+  const answer = await askHelper(text);
+  if (ui.query.trim() !== text) return; // the user has typed something else meanwhile
+
+  // If the app has an entry for what the helper understood, that entry is
+  // shown: it carries a checked tip.
+  let product = null;
+  for (const word of answer ? [answer.de, answer.en] : []) {
+    const [top] = word ? catalog.search(word) : [];
+    if (top && !top.loose) {
+      product = top;
+      break;
+    }
+  }
+  ui.helper = { query: text, answer: answer ? { ...answer, product } : null };
+  refresh();
+}
+
 // ---- Find by photo ----------------------------------------------------------------
 
 // The user took a photo of a product or its barcode. Work out what it is
@@ -307,11 +345,12 @@ async function findByPhoto(file) {
     };
   }
   render();
+  helpSoon(); // the app may have no entry for what the photo shows
 }
 
-// The camera button is a file field; it reports the photo with "change".
+// The two photo buttons are file fields; they report the photo with "change".
 document.addEventListener("change", (event) => {
-  if (event.target.id !== "photo-input") return;
+  if (!event.target.classList?.contains("photo-input")) return;
   const file = event.target.files[0];
   event.target.value = ""; // so the same photo can be chosen again
   if (file) findByPhoto(file);
@@ -446,8 +485,18 @@ const actions = {
     store.clearDone();
     render();
   },
+  // "Add to my list" under the search helper's answer.
+  "add-helper"() {
+    const answer = ui.helper?.answer;
+    if (!answer) return;
+    store.addToList(null, answer.de || answer.en || ui.helper.query, answer.section);
+    toast(ADDED);
+    renderFrame();
+  },
   "clear-search"() {
     ui.query = "";
+    ui.photoFind = null;
+    ui.helper = null;
     const input = document.getElementById("q");
     input.value = "";
     input.focus();
@@ -656,6 +705,7 @@ document.addEventListener("input", (event) => {
   ui.photoFind = null; // the user types now: the photo's answer is no longer the topic
   refresh();
   countSearchSoon();
+  helpSoon();
 });
 
 // Count a search once the user has stopped typing for two seconds. Words

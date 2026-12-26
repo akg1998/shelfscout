@@ -282,7 +282,7 @@ const CATALOGUE = {
   ],
 
   baking: [
-    { en: "Flour", de: "Mehl", aka: "weizenmehl, wheat flour, all-purpose flour, plain flour, maida, type 405, type 550", tip: "Type 405 is all-purpose flour, Type 550 is bread flour. Usually on the bottom shelf." },
+    { en: "Flour", de: "Mehl", aka: "weizenmehl, wheat flour, all-purpose flour, plain flour, maida, type 405, type 550, self raising flour, self-raising flour", tip: "Type 405 is all-purpose flour, Type 550 is bread flour. Usually on the bottom shelf. Self-raising flour is not sold in Germany: use Type 405 and add a sachet of baking powder." },
     { en: "Whole-wheat flour", de: "Vollkornmehl", aka: "atta, weizenvollkornmehl, wholemeal flour, dinkelmehl, spelt flour, type 1050" },
     { en: "Sugar", de: "Zucker", aka: "white sugar, raffinade, feinzucker" },
     { en: "Brown sugar", de: "Brauner Zucker", aka: "rohrzucker, cane sugar" },
@@ -297,7 +297,8 @@ const CATALOGUE = {
     { en: "Baking chocolate", de: "Kuvertüre", aka: "chocolate chips, schokotropfen, couverture, blockschokolade" },
     { en: "Ground almonds", de: "Gemahlene Mandeln", aka: "almond flour, mandelmehl, gehackte mandeln, haselnüsse gemahlen" },
     { en: "Raisins", de: "Rosinen", aka: "sultaninen, kishmish" },
-    { en: "Desiccated coconut", de: "Kokosraspeln", aka: "coconut flakes, grated coconut" },
+    { en: "Desiccated coconut", de: "Kokosraspeln", aka: "coconut flakes, grated coconut, coconut powder, shredded coconut, dried coconut, kokosraspel, kokosflocken, kokosmehl, coconut flour, nariyal", tip: "Bags with the baking ingredients, next to ground almonds and raisins. Coconut milk powder, where a store has it, is on the Asia shelf." },
+    { en: "Chickpea & rice flour", de: "Kichererbsenmehl & Reismehl", aka: "chickpea flour, besan, gram flour, kichererbsenmehl, rice flour, reismehl, maismehl, corn meal, buchweizenmehl, buckwheat flour, kokosmehl", tip: "Not in every store. Larger supermarkets keep these flours beside the wheat flour or on the organic shelf; discounters rarely have them." },
     { en: "Gelatine", de: "Gelatine", aka: "gelatin, agartine, tortenguss" },
     { en: "Custard powder", de: "Puddingpulver", aka: "pudding powder, vanillepudding, dr oetker" },
     { en: "Cake mix", de: "Backmischung", aka: "brownie mix, muffin mix, pancake mix" },

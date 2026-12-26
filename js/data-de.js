@@ -74,11 +74,13 @@ export const PRODUCT_TIPS = {
   "coffee-creamer": "Kleine Packungen oder Dosen im Kaffeeregal, nicht im Kühlregal.",
 
   // Baking
-  "flour": "Type 405 ist das Standardmehl, Type 550 eignet sich für Brot und Brötchen. Meist ganz unten im Regal.",
+  "flour": "Type 405 ist das Standardmehl, Type 550 eignet sich für Brot und Brötchen. Meist ganz unten im Regal. Mehl mit Backpulver (self-raising flour) gibt es in Deutschland nicht: Nimm Type 405 und ein Tütchen Backpulver.",
   "vanilla-sugar": "Kleine Tütchen bei den Backzutaten, meist im Zehnerpack.",
   "vanilla-extract": "Kleine Fläschchen oder Röhrchen bei den Backaromen.",
   "baking-powder": "Kleine Papiertütchen im Fünfer- oder Zehnerpack, auf Augenhöhe bei den Backzutaten.",
   "baking-soda": "Tütchen oder eine kleine grüne Packung mit der Aufschrift Natron, neben dem Backpulver.",
+  "desiccated-coconut": "Beutel bei den Backzutaten, neben gemahlenen Mandeln und Rosinen. Kokosmilchpulver steht, wenn ein Markt es führt, im Asia-Regal.",
+  "chickpea-rice-flour": "Nicht in jedem Markt. Größere Supermärkte haben diese Mehle neben dem Weizenmehl oder im Bio-Regal; Discounter führen sie selten.",
   "dry-yeast": "Papiertütchen beim Backpulver. Ein Tütchen entspricht einem halben Würfel frischer Hefe.",
   "semolina": "Neben dem Mehl oder beim Milchreis im Reisregal.",
 

@@ -16,6 +16,7 @@ import { t, german, lang } from "./lang.js";
 import { SERVICE_API } from "./service.js";
 import { countingOn } from "./count.js";
 import { canUsePhotos } from "./photo.js";
+import { canHelp } from "./helper.js";
 
 // Make user-typed text safe to place inside HTML.
 export const esc = (text) =>
@@ -399,21 +400,67 @@ export function viewFind(ui) {
       </form>
     </div>
     ${canUsePhotos ? `
-      <label class="btn btn-wide photo-find">
-        <input id="photo-input" type="file" accept="image/*" capture="environment" class="visually-hidden">
-        ${ICON_CAMERA}${t("Find by photo or barcode", "Per Foto oder Barcode finden")}
-      </label>` : ""}
+      <div class="photo-row">
+        <label class="btn photo-find">
+          <input type="file" accept="image/*" capture="environment" class="visually-hidden photo-input">
+          ${ICON_CAMERA}${t("Take a photo", "Foto aufnehmen")}
+        </label>
+        <label class="btn photo-find">
+          <input type="file" accept="image/*" class="visually-hidden photo-input">
+          ${ICON_UPLOAD}${t("Upload a photo", "Foto hochladen")}
+        </label>
+      </div>` : ""}
     <div id="results">${findResults(ui)}</div>`;
 }
 
-// The camera of the "Find by photo" button.
+// What the search helper worked out for words the app has no entry for
+// (see helper.js). It can be wrong, so it is marked as a suggestion.
+function helperBlock(ui, text) {
+  const helper = ui.helper;
+  if (!helper || helper.query !== text) return "";
+  if (helper.loading) return `<p class="muted" role="status">${t("Working out what that is…", "Finde heraus, was das ist …")}</p>`;
+  const answer = helper.answer;
+  if (!answer) return "";
+
+  // The app has an entry for what the helper understood: show that entry.
+  if (answer.product) {
+    return `
+      <p class="eyebrow">${t("You probably mean", "Du meinst wahrscheinlich")}</p>
+      ${productList([answer.product])}`;
+  }
+
+  const label = t("AI helper · can be wrong", "KI-Helfer · kann falsch liegen");
+  const name = `<strong>${esc(answer.en || text)}</strong>${answer.de && answer.de.toLowerCase() !== (answer.en || "").toLowerCase() ? ` · ${t("in German probably", "auf Deutsch wohl")} <strong lang="de">${esc(answer.de)}</strong>` : ""}`;
+  const section = sectionById(answer.section);
+  if (!answer.sold || !section) {
+    return `
+      <div class="card warn" role="status">
+        <p class="eyebrow">${label}</p>
+        <p>${name}</p>
+        <p>${t("German supermarkets do not usually sell this.", "Das gibt es im Supermarkt normalerweise nicht.")}</p>
+      </div>`;
+  }
+  return `
+    <div class="card" role="status">
+      <p class="eyebrow">${label}</p>
+      <p>${name}</p>
+      <p>${t("Look for the sign", "Achte auf das Schild")} <a class="chip sign-chip" href="#s-${section.id}" lang="de">${esc(section.de)}</a></p>
+      <p class="muted">${t("Usual place:", "Üblicher Platz:")} ${esc(section.usualPlace)}</p>
+      <div class="actions">
+        <button class="btn" data-action="add-helper">${t("Add to my list", "Auf die Liste")}</button>
+      </div>
+    </div>`;
+}
+
+// The icons of the two photo buttons: a camera, and a picture going up.
 const ICON_CAMERA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+const ICON_UPLOAD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4"/><path d="M5 15v4h14v-4"/></svg>`;
 
 // What a search by photo is doing or has understood (see findByPhoto in app.js).
 function photoLine(ui) {
   const photo = ui.photoFind;
   if (!photo) {
-    return canUsePhotos && !ui.query ? `<p class="muted">${t("Photograph one product or its barcode. A barcode is read on your phone. A photo is sent to an AI service to be recognised and is not stored.", "Fotografier ein Produkt oder seinen Barcode. Ein Barcode wird auf deinem Handy gelesen. Ein Foto wird zum Erkennen an einen KI-Dienst gesendet und nicht gespeichert.")}</p>` : "";
+    return canUsePhotos && !ui.query ? `<p class="muted">${t("Find a product from a photo of it or of its barcode: take one now or upload one from your phone. A barcode is read on your phone. A photo is sent to an AI service to be recognised and is not stored.", "Finde ein Produkt über ein Foto von ihm oder von seinem Barcode: Nimm eins auf oder lade eins von deinem Handy hoch. Ein Barcode wird auf deinem Handy gelesen. Ein Foto wird zum Erkennen an einen KI-Dienst gesendet und nicht gespeichert.")}</p>` : "";
   }
   if (photo.loading) return `<p class="muted" role="status">${t("Looking at your photo…", "Sehe mir dein Foto an …")}</p>`;
   if (photo.error) return `<p class="notice" role="status">${esc(photo.error)}</p>`;
@@ -430,17 +477,21 @@ export function findResults(ui) {
   const looseNote = hits[0]?.loose
     ? `<p class="muted">${t(`Nothing matches “${esc(text)}” exactly. These come closest:`, `Nichts passt genau zu „${esc(text)}“. Am nächsten kommt:`)}</p>`
     : "";
-  if (hits.length) return `${photoLine(ui)}${looseNote}${productList(hits)}${onlineBlock(ui, text)}`;
+  if (hits.length) return `${photoLine(ui)}${helperBlock(ui, text)}${looseNote}${productList(hits)}${onlineBlock(ui, text)}`;
 
+  // When the search helper has an answer, "No match" would contradict it.
+  const helped = ui.helper?.query === text && ui.helper.answer;
   return `
     ${photoLine(ui)}
-    <div class="card">
-      <h2>${t(`No match for “${esc(text)}”`, `Kein Treffer für „${esc(text)}“`)}</h2>
-      <p class="muted">${t("Check the spelling, or type the German word printed on the package.", "Prüf die Schreibweise oder tipp das Wort ein, das auf der Packung steht.")}</p>
-      <div class="actions">
-        <button class="btn" data-action="add-text" data-text="${esc(text)}">${t("Add to my list anyway", "Trotzdem auf die Liste")}</button>
-      </div>
-    </div>
+    ${helperBlock(ui, text)}
+    ${helped ? "" : `
+      <div class="card">
+        <h2>${t(`No match for “${esc(text)}”`, `Kein Treffer für „${esc(text)}“`)}</h2>
+        <p class="muted">${t("Check the spelling, or type the German word printed on the package.", "Prüf die Schreibweise oder tipp das Wort ein, das auf der Packung steht.")}</p>
+        <div class="actions">
+          <button class="btn" data-action="add-text" data-text="${esc(text)}">${t("Add to my list anyway", "Trotzdem auf die Liste")}</button>
+        </div>
+      </div>`}
     ${onlineBlock(ui, text)}
     ${askPanel(ui, text)}
     ${panel(ui, "custom-panel", t("Found it in the store? Save it", "Im Markt gefunden? Merk es dir"), `
@@ -792,6 +843,10 @@ export function viewAbout(ui) {
         "<strong>Wo dieser Bereich im Markt ist:</strong> Der übliche Platz ist typisch für deutsche Supermärkte. Jeder Markt ist etwas anders aufgebaut, und keine deutsche Kette veröffentlicht Regalplätze oder aktuelle Bestände. Verlass dich deshalb auf das Schild."
       )}</p>
       <p>${t(
+        "<strong>Words the app has no entry for:</strong> an AI helper works out which product you mean, its German name and its area. It is marked “AI helper · can be wrong”; the area is usually right, the German name less reliably so.",
+        "<strong>Wörter, die die App nicht kennt:</strong> Ein KI-Helfer findet heraus, welches Produkt du meinst, wie es auf Deutsch heißt und in welchem Bereich es steht. Er ist als „KI-Helfer · kann falsch liegen“ gekennzeichnet; der Bereich stimmt meistens, der deutsche Name weniger zuverlässig."
+      )}</p>
+      <p>${t(
         "<strong>Search by photo:</strong> an AI model names the product in your photo. It is usually right for a clear photo of one product, but it can be wrong, so the app always shows what it understood.",
         "<strong>Suche per Foto:</strong> Ein KI-Modell benennt das Produkt auf deinem Foto. Bei einem klaren Foto von einem Produkt stimmt das meistens, es kann aber falsch sein. Deshalb zeigt die App immer, was sie verstanden hat."
       )}</p>
@@ -815,9 +870,13 @@ export function viewAbout(ui) {
         "Auf dem iPhone kann ein Browser-Tab diese Daten nach einer Woche ohne Besuch verlieren. Damit sie bleiben, tipp im Browser auf Teilen und dann auf „Zum Home-Bildschirm“."
       )}</p>` : ""}
       ${SERVICE_API ? countingNote() : ""}
+      ${canHelp ? `<p>${t(
+        "When a search finds no exact match, the words you typed are sent to the ShelfScout service and on to an AI model at Cloudflare, which works out what product you mean. The service keeps the words and the answer, not who asked, so the next person gets the answer at once.",
+        "Findet eine Suche keinen genauen Treffer, werden deine Suchwörter an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das herausfindet, welches Produkt du meinst. Der Dienst speichert die Wörter und die Antwort, nicht wer gefragt hat, damit die nächste Person die Antwort sofort bekommt."
+      )}</p>` : ""}
       ${canUsePhotos ? `<p>${t(
-        "When you use “Find by photo or barcode”, a barcode is read on your phone and only its number is sent to Open Food Facts. Without a barcode, a small copy of your photo is sent to the ShelfScout service and on to an AI model at Cloudflare, which names the product. The service does not store the photo. Do not photograph people.",
-        "Wenn du „Per Foto oder Barcode finden“ nutzt, wird ein Barcode auf deinem Handy gelesen, und nur seine Nummer wird an Open Food Facts gesendet. Ohne Barcode wird eine kleine Kopie deines Fotos an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das das Produkt benennt. Der Dienst speichert das Foto nicht. Fotografier keine Personen."
+        "When you use the photo search, a barcode is read on your phone and only its number is sent to Open Food Facts. Without a barcode, a small copy of your photo is sent to the ShelfScout service and on to an AI model at Cloudflare, which names the product. The service does not store the photo. Do not photograph people.",
+        "Wenn du die Fotosuche nutzt, wird ein Barcode auf deinem Handy gelesen, und nur seine Nummer wird an Open Food Facts gesendet. Ohne Barcode wird eine kleine Kopie deines Fotos an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das das Produkt benennt. Der Dienst speichert das Foto nicht. Fotografier keine Personen."
       )}</p>` : ""}
       <p>${t(
         "When you tap “Show photos of this product”, the name of that product is sent to Open Food Facts (openfoodfacts.org) and the photos load from there. After the first tap, photos load on every product page you open.",

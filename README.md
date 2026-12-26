@@ -16,7 +16,8 @@ ShelfScout is a free web app. It needs no account, shows no adverts and is not a
 
 - **Tells you where to look.** Search for "yeast", "dates" or "Schmand" and see the store section, the German word on the sign, and where that section usually is.
 - **Explains the tricky ones.** Fresh yeast is in the dairy fridge next to the butter, not with the baking goods. About 120 products carry a tip like this.
-- **Finds a product from a photo.** Photograph one product or its barcode, for example an empty pack from home, and the app says what it is and where to find it.
+- **Understands words it has no entry for.** Type "coconut powder" or "besan" and an AI helper works out which product you mean, its German name and its section. It is marked as a suggestion.
+- **Finds a product from a photo.** Take or upload a photo of one product or its barcode, for example an empty pack from home, and the app says what it is and where to find it.
 - **Shows what it looks like.** One tap loads real photos of the product as sold in Germany, so you recognise the pack on the shelf.
 - **Knows where you shop.** Choose your store with "Use my current location" or from a list of chains. Brand products and photos recorded for that chain then come first, marked "Seen at …", and the chain's weekly offers are one tap away.
 - **Checks where you are.** "Am I in the right place?": tap the sign you are standing under and the app says whether your product is there, or which sign to look for instead.
@@ -53,6 +54,7 @@ Once installed, the app also opens without a connection.
 - Your stores, your shopping list and your own products stay on your device.
 - Your position is read only when you tap "Use my current location" (it is sent once to OpenStreetMap to list nearby shops) and, if you allowed location, when the app opens, to select the saved store you are standing in.
 - Search by photo: a barcode is read on your phone; otherwise a small copy of the photo is sent to the ShelfScout service and an AI model at Cloudflare to be recognised, and is not stored.
+- When a search finds no exact match, the words are sent to the service and an AI model at Cloudflare to work out what you mean. The service keeps the words and the answer, not who asked.
 - The app sends anonymous counts (for example "the app was opened" or "a search found nothing") so we can see whether it is used and what is missing. No cookie, id or IP address is stored. You can switch this off on the About screen.
 
 The full privacy text and the imprint are on the About screen of the app.
@@ -96,6 +98,7 @@ The app talks to three outside services:
 | `js/locate.js` | Position lookup and nearby stores from OpenStreetMap |
 | `js/online.js` | Brand-product search, product photos and barcode lookup from Open Food Facts |
 | `js/photo.js` | Search by photo: reads a barcode on the phone, or sends the photo to the service |
+| `js/helper.js` | Search helper: asks the service what unknown words mean |
 | `js/service.js` | Address of the online service |
 | `js/count.js` | Anonymous usage counts and their off switch |
 | `sw.js` | Service worker: network first, with a saved copy for offline use |
@@ -104,7 +107,7 @@ The app talks to three outside services:
 | `backend/worker.js` | The online service |
 | `js/shops.js` | Layouts of single shops, written down by hand (none yet) |
 | `js/route.js` | The way from a shop's entrance to an area, drawn as a moving dotted line |
-| `backend/schema.sql` | Its database table: `counts` |
+| `backend/schema.sql` | Its database tables: `counts` and `answers` |
 
 ### Run it on your computer
 
@@ -136,6 +139,7 @@ The service runs on Cloudflare Workers and stores its data in a D1 database.
 |---|---|
 | `POST /count` `{ kind, label }` | Add 1 to today's total for that kind and label |
 | `POST /identify` `{ image }` | Name the product in a photo: `{ de, en, brand }` |
+| `POST /where` `{ q }` | What product some words mean and its section: `{ de, en, section, sold }` |
 
 Rules it follows:
 

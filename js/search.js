@@ -139,7 +139,7 @@ export function createSearch(products) {
       const max = query.length >= 9 ? 2 : 1;
       for (const entry of index) {
         if (entry.words.some((word) => word[0] === query[0] && editDistance(word, query, max) <= max)) {
-          hits.push({ product: entry.product, score: 20 });
+          hits.push({ product: entry.product, score: 20, loose: true }); // a guess, shown as one
         }
       }
     }

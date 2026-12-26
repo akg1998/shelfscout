@@ -4,6 +4,7 @@
 //
 //   POST /count     { kind, label }   -> add 1 to today's total for that kind and label
 //   POST /identify  { image }         -> what product a photo shows: { de, en, brand }
+//   POST /where     { q }             -> what product some words mean and its section: { de, en, section, sold }
 //
 // A count carries no id at all. No names, no accounts, no IP addresses and
 // no photos are stored.
@@ -34,6 +35,52 @@ Answer with JSON only: {"de": "<the German word for this kind of product, 1-3 wo
 Name the kind of product, not the brand: for a jar of Nutella answer "Nuss-Nougat-Creme" and "chocolate spread".
 If you cannot tell what it is, answer {"de": "", "en": "", "brand": ""}.`;
 
+// Search helper. One question costs about 17 of the AI's free units; answers
+// are kept, so only new questions count.
+const HELPER_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const QUESTIONS_PER_DAY = 250;
+// The store sections the app knows (the ids of SECTIONS in js/data.js) and what is in each.
+const SECTION_HINTS = {
+  entrance: "bottle return machine, trolleys, flowers, newspapers",
+  produce: "fresh fruit, vegetables, fresh herbs",
+  bakery: "bread, rolls, packaged cake",
+  breakfast: "cereal, muesli, jam, honey, sweet spreads",
+  coffee: "coffee, tea, cocoa",
+  baking: "flour, sugar, baking ingredients, ground nuts, dried fruit for baking",
+  pasta: "pasta, rice, grains, lentils, dried beans",
+  canned: "cans, jars, pickles, ready meals, soups",
+  sauces: "oil, vinegar, sauces, spices, salt",
+  world: "Asian, Indian, Mexican, Turkish and other world foods",
+  special: "organic, vegan, gluten-free and lactose-free products",
+  nonfood: "weekly special offers and non-food bargains",
+  dairy: "milk, cheese, yoghurt, butter, cream, eggs",
+  meat: "meat, sausage, fish",
+  deli: "chilled ready food, fresh pasta, dips, tofu, meat alternatives",
+  frozen: "frozen food, ice cream",
+  sweets: "chocolate, sweets, biscuits",
+  snacks: "crisps, nuts, crackers",
+  drinks: "water, juice, soft drinks",
+  alcohol: "beer, wine, spirits",
+  household: "cleaning products, paper goods, foil, bin bags, kitchen things, candles",
+  care: "body care, cosmetics, hygiene, plasters",
+  baby: "baby food, nappies",
+  pet: "pet food, cat litter",
+  checkout: "chewing gum, batteries, tobacco, gift cards at the tills",
+};
+const SECTION_IDS = Object.keys(SECTION_HINTS);
+const HELPER_PROMPT = `You help shoppers in German supermarkets such as Edeka, Rewe, Lidl and Aldi.
+A shopper typed these words into a product search: "{words}"
+Say which product they mean and in which section of a German supermarket it stands.
+The sections (id: what is there):
+${SECTION_IDS.map((id) => `${id}: ${SECTION_HINTS[id]}`).join("\n")}
+Answer with JSON only:
+{"de": "<the real German word for it as printed on packs or shelf labels, 1-3 words>", "en": "<plain English name, 1-4 words>", "section": "<one id from the list>", "sold": true, "sure": true}
+Rules:
+- "de" must be a word Germans really use for this product. Never make up a German word. If you only know the English or foreign name, repeat that name.
+- Set "sure": false when you are guessing what the product is, or when the words could mean several things.
+- If German supermarkets normally do not sell it (for example medicine, tools, hardware), answer with "sold": false and "section": "".
+- If the words are not a product at all, answer {"de": "", "en": "", "section": "", "sold": false, "sure": false}.`;
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request.headers.get("Origin"));
@@ -46,6 +93,9 @@ export default {
       }
       if (url.pathname === "/identify" && request.method === "POST") {
         return json(await identify(env, request.headers.get("Origin"), await readBody(request, 420000)), 200, cors);
+      }
+      if (url.pathname === "/where" && request.method === "POST") {
+        return json(await where(env, request.headers.get("Origin"), await readBody(request)), 200, cors);
       }
       return json({ error: "Not found" }, 404, cors);
     } catch (error) {
@@ -110,20 +160,72 @@ async function identify(env, origin, { image }) {
     throw fail(503, "Photo service not available"); // also when the AI's free daily allowance is used up
   }
 
-  // The model answers with JSON, as text or already read.
-  let seen = answer;
-  if (typeof answer === "string") {
-    try {
-      seen = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] || "{}");
-    } catch {
-      seen = {};
-    }
-  }
-  const tidy = (value) => (typeof value === "string" ? value.replace(/[<>]/g, "").trim().slice(0, 40) : "");
+  const seen = readJson(answer);
   return { de: tidy(seen?.de), en: tidy(seen?.en), brand: tidy(seen?.brand) };
 }
 
+// ---- Search helper ----------------------------------------------------------
+
+// Works out what product a shopper means by words the app has no entry for
+// ("coconut powder", "besan") and which store section it is in. Answers are
+// kept, so the same words cost nothing the next time. Only the words and
+// the answer are stored, never who asked.
+async function where(env, origin, { q }) {
+  if (!ALLOWED_ORIGINS.includes(origin)) throw fail(403, "Not allowed");
+  const words = typeof q === "string" ? q.trim().toLowerCase().replace(/\s+/g, " ") : "";
+  if (!/^[\p{L}\p{N} &'.,\/-]{3,40}$/u.test(words)) throw fail(400, "Search not readable");
+
+  const kept = await env.DB.prepare("SELECT de, en, section, sold FROM answers WHERE q = ?1").bind(words).first();
+  if (kept) return { de: kept.de, en: kept.en, section: kept.section, sold: Boolean(kept.sold) };
+
+  // A new question: count it first, so a flood cannot use more than the day's share.
+  const day = new Date().toISOString().slice(0, 10);
+  const used = await env.DB.prepare("SELECT n FROM counts WHERE day = ?1 AND kind = 'ai' AND label = 'where'").bind(day).first();
+  if (used && used.n >= QUESTIONS_PER_DAY) throw fail(429, "Used up for today");
+  await env.DB
+    .prepare("INSERT INTO counts (day, kind, label, n) VALUES (?1, 'ai', 'where', 1) ON CONFLICT (day, kind, label) DO UPDATE SET n = n + 1")
+    .bind(day)
+    .run();
+
+  let answer;
+  try {
+    const result = await env.AI.run(HELPER_MODEL, {
+      messages: [{ role: "user", content: HELPER_PROMPT.replace("{words}", words) }],
+      max_tokens: 90,
+      temperature: 0,
+    });
+    answer = result.response;
+  } catch (error) {
+    console.error(error);
+    throw fail(503, "Helper not available");
+  }
+
+  const seen = readJson(answer);
+  // A guess is not passed on as an answer: the app then shows its closest results only.
+  const section = seen?.sure !== false && SECTION_IDS.includes(seen?.section) ? seen.section : "";
+  const found = { de: tidy(seen?.de), en: tidy(seen?.en), section, sold: seen?.sold !== false && Boolean(section) };
+  await env.DB
+    .prepare("INSERT OR REPLACE INTO answers (q, de, en, section, sold, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+    .bind(words, found.de, found.en, found.section, found.sold ? 1 : 0, Date.now())
+    .run();
+  return found;
+}
+
+
 // ---- Helpers ----------------------------------------------------------------
+
+// The models answer with JSON, as text or already read.
+function readJson(answer) {
+  if (typeof answer !== "string") return answer || {};
+  try {
+    return JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] || "{}");
+  } catch {
+    return {};
+  }
+}
+
+// A short, harmless piece of text from a model's answer.
+const tidy = (value) => (typeof value === "string" ? value.replace(/[<>]/g, "").trim().slice(0, 40) : "");
 
 async function readBody(request, limit = 500) {
   const text = await request.text();
