@@ -180,7 +180,8 @@ function findStart(ui) {
         <h2>Which store are you in?</h2>
         <p class="muted">Optional. Then you can save aisles for this store.</p>
         ${storePicker(ui)}
-      </div>`}`;
+      </div>`}
+    <a class="more" href="#about">About, privacy and imprint ›</a>`;
 }
 
 // ---- Product ----------------------------------------------------------------
@@ -419,7 +420,7 @@ export function viewStores(ui) {
         <button class="btn btn-primary">Add store</button>
       </form>
     </div>
-    <a class="more" href="#about">About and privacy ›</a>`;
+    <a class="more" href="#about">About, privacy and imprint ›</a>`;
 }
 
 // ---- About ------------------------------------------------------------------

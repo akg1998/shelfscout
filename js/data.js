@@ -623,7 +623,7 @@ export const CHAINS = [
 // Who runs the app. Shown on the About screen; needed for a public launch
 // in Germany (Impressum). Leave a field empty to hide it.
 export const IMPRINT = {
-  name: "",
-  address: "",
-  email: "",
+  name: "Akshay Ghavale",
+  address: "63477 Maintal",
+  email: "akshayghavale49@gmail.com",
 };
