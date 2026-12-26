@@ -147,13 +147,22 @@ function showLarge(text) {
   overlay.querySelector("button").focus();
 }
 
-// A store was just added: tidy up and show the result.
-function storeAdded(newStore) {
+// A store was picked in the store picker. It is added unless the user has
+// it already, and then the app goes on to that store's own screen.
+function pickStore(chain, name, position) {
+  const { store: chosen, isNew } = store.chooseStore(chain, name, position);
+  const label = store.storeLabel(chosen);
   ui.nearby = null;
   ui.locateMessage = "";
-  toast(t(`You are shopping at ${store.storeLabel(newStore)}`, `Du kaufst bei ${store.storeLabel(newStore)} ein`));
-  count("store", CHAINS.includes(newStore.chain) ? newStore.chain : "Other");
-  render();
+  toast(isNew
+    ? t(`You are shopping at ${label}`, `Du kaufst bei ${label} ein`)
+    : t(`${label} was already saved. You are shopping there now.`, `${label} war schon gespeichert. Du kaufst jetzt dort ein.`));
+  if (isNew) count("store", CHAINS.includes(chosen.chain) ? chosen.chain : "Other");
+
+  // A product or area page stays open: there the user is about to save an aisle.
+  const stay = ["product", "section", "aisles"].includes(currentRoute().name);
+  if (stay) render();
+  else location.hash = "#aisles";
   fetchShared();
 }
 
@@ -267,6 +276,13 @@ async function locate() {
   if (ui.here && !ui.locateMessage) {
     try {
       ui.nearby = await nearbyStores(ui.here);
+      // Standing in a store: the nearest shop is right here and the next one
+      // is clearly farther away. Then there is nothing to choose from.
+      const [nearest, next] = ui.nearby;
+      if (nearest && nearest.distance <= 80 && (!next || next.distance >= 200)) {
+        ui.locating = false;
+        return pickStore(nearest.chain, nearest.name, nearest);
+      }
       if (!ui.nearby.length) ui.locateMessage = t("No supermarket found within 600 m. Choose the chain instead.", "Kein Supermarkt im Umkreis von 600 m gefunden. Wähl stattdessen die Kette.");
     } catch {
       // Weak signal inside the store is common: keep the position anyway.
@@ -375,11 +391,11 @@ const actions = {
   // Stores
   locate,
   "quick-store"({ chain }) {
-    storeAdded(store.addStore(chain, "", ui.here));
+    pickStore(chain, "", ui.here);
   },
   "add-nearby"({ index }) {
     const shop = ui.nearby?.[index];
-    if (shop) storeAdded(store.addStore(shop.chain, shop.name, shop));
+    if (shop) pickStore(shop.chain, shop.name, shop);
   },
   "select-store"({ id }) {
     store.selectStore(id);
@@ -587,7 +603,7 @@ const forms = {
     aisleSaved(value("aisle-input"));
   },
   "store-add"() {
-    storeAdded(store.addStore(value("store-chain"), value("store-name"), ui.here));
+    pickStore(value("store-chain"), value("store-name"), ui.here);
     view.scrollTop = 0;
   },
   move({ id }) {

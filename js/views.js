@@ -204,7 +204,7 @@ function storePicker(ui, withChains = true) {
             <button class="row-main" data-action="add-nearby" data-index="${i}">
               <span class="row-text">
                 <span class="row-name">${esc(shop.chain)}</span>
-                <span class="row-sub">${shop.name ? `${esc(shop.name)} · ` : ""}${shop.distance} m ${t("away", "entfernt")}</span>
+                <span class="row-sub">${shop.name ? `${esc(shop.name)} · ` : ""}${shop.distance} m ${t("away", "entfernt")}${state.stores.some((store) => store.osm === shop.osm) ? ` · ${t("already saved", "schon gespeichert")}` : ""}</span>
               </span>
               <span class="row-arrow" aria-hidden="true">›</span>
             </button>

@@ -60,6 +60,25 @@ export function addStore(chain, name, position) {
   return store;
 }
 
+// Select a store, adding it first if the user does not have it yet.
+// Returns { store, isNew }. The same store is never saved twice: "the same"
+// means the same shop in OpenStreetMap, or the same chain and name. (Two
+// shops that OpenStreetMap knows as different stay two stores.)
+export function chooseStore(chain, name, position) {
+  const clean = (text) => text.trim().toLowerCase();
+  const known =
+    state.stores.find((entry) => position?.osm && entry.osm === position.osm) ||
+    state.stores.find((entry) => entry.chain === chain && clean(entry.name) === clean(name) && !(entry.osm && position?.osm));
+  if (!known) return { store: addStore(chain, name, position), isNew: true };
+
+  // A store typed in by hand that turns out to be this shop gets its
+  // position, so its aisles can be shared.
+  if (position?.osm && !known.osm) Object.assign(known, { lat: position.lat, lon: position.lon, osm: position.osm });
+  state.activeStoreId = known.id;
+  save();
+  return { store: known, isNew: false };
+}
+
 export function selectStore(id) {
   state.activeStoreId = id || null;
   save();
