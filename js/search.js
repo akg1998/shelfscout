@@ -1,5 +1,7 @@
 // Product search: works with English or German words, ignores umlauts and
-// spelling variants (käse / kaese / kase) and forgives small typos.
+// spelling variants (käse / kaese / kase) and forgives small typos. When
+// nothing fits the whole search, it falls back to the single words
+// ("chocolate cake" -> cake) and marks those results as loose.
 
 // Bring a word into one comparable form.
 export function normalize(text) {
@@ -67,6 +69,21 @@ function scorePhrase(phrase, query, isName) {
   return 0;
 }
 
+// Words too common to search for on their own.
+const SMALL = new Set(["and", "und", "the", "for", "fur", "with", "mit", "von", "aus", "der", "die", "das"]);
+
+// How well a product matches one single word. 0 is no match.
+function scoreWord(entry, word) {
+  let best = 0;
+  entry.phrases.forEach((phrase, i) => {
+    best = Math.max(best, scorePhrase(phrase, word, i < entry.nameCount));
+  });
+  // German glues words together and the last part names the thing:
+  // "schokokuchen" ends with "kuchen".
+  if (!best && word.length >= 6 && entry.words.some((known) => known.length >= 4 && word.endsWith(known))) best = 50;
+  return best;
+}
+
 export function createSearch(products) {
   const index = products.map(indexProduct);
 
@@ -96,6 +113,26 @@ export function createSearch(products) {
       if (best) hits.push({ product: entry.product, score: best, via });
     }
 
+    // Nothing fits the whole search: try its words one by one. A product
+    // that fits more words comes first, and so does one that fits the last
+    // word, which usually names the thing ("chocolate cake" is a cake).
+    // These results are marked "loose" and score below every real match.
+    if (!hits.length) {
+      const words = query.split(" ").filter((word) => word.length >= 3 && !SMALL.has(word));
+      const last = words[words.length - 1];
+      for (const entry of index) {
+        const scores = words.map((word) => scoreWord(entry, word));
+        const fitting = scores.filter(Boolean).length;
+        if (!fitting) continue;
+        const fitsLast = scores[scores.length - 1] > 0 && words[words.length - 1] === last;
+        hits.push({
+          product: entry.product,
+          score: 30 + Math.min(fitting, 3) * 5 + (fitsLast ? 4 : 0) + Math.max(...scores) / 100,
+          loose: true,
+        });
+      }
+    }
+
     // Nothing found: allow one typo (two in long words). The first letter
     // must fit, otherwise the guesses get wild ("Kirschen" is not "kitchen").
     if (!hits.length && query.length >= 4) {
@@ -107,13 +144,19 @@ export function createSearch(products) {
       }
     }
 
-    return hits.sort((a, b) => b.score - a.score || a.product.en.localeCompare(b.product.en));
+    hits.sort((a, b) => b.score - a.score || a.product.en.localeCompare(b.product.en));
+    return hits[0]?.loose ? hits.slice(0, 12) : hits; // loose results: only the closest
   }
 
   return {
-    // Products for the result list.
+    // Products for the result list. A product can carry "via" (the other
+    // word that matched) or "loose" (it fits only part of the search).
     search: (query, limit = 30) =>
-      rank(query).slice(0, limit).map((hit) => (hit.via ? { ...hit.product, via: hit.via } : hit.product)),
+      rank(query).slice(0, limit).map((hit) => {
+        if (hit.via) return { ...hit.product, via: hit.via };
+        if (hit.loose) return { ...hit.product, loose: true };
+        return hit.product;
+      }),
     // The single product a typed word most likely means, or null if unsure.
     bestMatch: (query) => {
       const [top] = rank(query);

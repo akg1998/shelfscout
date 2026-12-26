@@ -647,7 +647,10 @@ function countSearchSoon() {
   searchTimer = setTimeout(() => {
     const text = ui.query.trim().toLowerCase();
     if (text.length < 2) return;
-    const found = catalog.search(text).length > 0;
+    // A loose result fits only part of the search, so it counts as missed:
+    // the words are worth knowing.
+    const hits = catalog.search(text);
+    const found = hits.length > 0 && !hits[0].loose;
     count("search", found ? "found" : "missed");
     if (!found) count("miss", text.slice(0, 40));
   }, 2000);

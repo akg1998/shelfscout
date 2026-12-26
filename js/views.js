@@ -271,7 +271,11 @@ export function findResults(ui) {
   if (!text) return findStart(ui);
 
   const hits = search(text);
-  if (hits.length) return `${productList(hits)}${onlineBlock(ui, text)}`;
+  // Loose results fit only part of the search, and the screen says so.
+  const looseNote = hits[0]?.loose
+    ? `<p class="muted">${t(`Nothing matches “${esc(text)}” exactly. These come closest:`, `Nichts passt genau zu „${esc(text)}“. Am nächsten kommt:`)}</p>`
+    : "";
+  if (hits.length) return `${looseNote}${productList(hits)}${onlineBlock(ui, text)}`;
 
   return `
     <div class="card">
