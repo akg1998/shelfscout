@@ -653,6 +653,10 @@ export function slugify(text) {
     .replace(/^-+|-+$/g, "");
 }
 
+// Name of a product's German page for Google (see make-pages.mjs). Umlauts
+// stay readable: "Äpfel" -> "aepfel".
+export const germanSlug = (text) => slugify(text.replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue"));
+
 // Flat product list. Each product knows its section id.
 export const PRODUCTS = Object.entries(CATALOGUE).flatMap(([sec, items]) =>
   items.map((item) => ({ id: slugify(item.en), sec, aka: "", ...item }))

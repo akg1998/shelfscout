@@ -300,12 +300,20 @@ function findStart(ui) {
     ${recent.length ? `<h2>${t("Looked up recently", "Zuletzt gesucht")}</h2><div class="chips">${recent.map(chip).join("")}</div>` : ""}
     <h2>${t("Often hard to find", "Oft schwer zu finden")}</h2>
     <div class="chips">${tricky.map(chip).join("")}</div>
+    ${ui.canInstall ? `
+      <div class="card">
+        <h2>${t("Install ShelfScout", "ShelfScout installieren")}</h2>
+        <p class="muted">${t("It then opens like an app, straight from your home screen.", "Dann öffnet es sich wie eine App, direkt vom Startbildschirm.")}</p>
+        <button class="btn btn-primary" data-action="install">${t("Install", "Installieren")}</button>
+      </div>` : ""}
     ${state.stores.length ? "" : `
       <div class="card">
         <h2>${t("Which store are you in?", "In welchem Markt bist du?")}</h2>
         <p class="muted">${t("Optional. Then you can save aisles for this store.", "Freiwillig. Dann kannst du dir Gänge für diesen Markt merken.")}</p>
         ${storePicker(ui)}
       </div>`}
+    <a class="more" href="${lang}/">${t("Browse all products by store section", "Alle Produkte nach Abteilung ansehen")} ›</a>
+    <button class="btn btn-quiet" data-action="share-app">${t("Share ShelfScout", "ShelfScout teilen")}</button>
     ${aboutLink}`;
 }
 
@@ -406,6 +414,7 @@ export function viewProduct(product, ui) {
     ${spot ? "" : usualPlaceCard(section, store)}
     <div class="card tip"><p>${esc(product.moved ? section.tip : product.tip || section.tip)}</p></div>
     ${listButton}
+    <button class="btn btn-quiet" data-action="share-product" data-id="${product.id}">${t("Share where this is", "Teilen, wo das steht")}</button>
     ${panel(ui, "spot-panel", own ? t("Change your saved aisle", "Gemerkten Gang ändern") : t("Found it? Save the aisle", "Gefunden? Gang merken"), saveBody)}
     ${askPanel(ui, product.de || product.en, product.en)}
     ${neighbours.length ? panel(ui, "also-panel", t("Also in this area", "Auch in diesem Bereich"), `
@@ -481,6 +490,10 @@ export function viewAisles(ui) {
   places.sort((a, b) => a.spot.aisle.localeCompare(b.spot.aisle, undefined, { numeric: true }));
 
   const noShared = SHARED_API && state.share && !store.osm;
+  // Aisles of this store reach other shoppers, so inviting them is worth it.
+  const invite = SHARED_API && state.share && store.osm
+    ? `<button class="btn" data-action="share-store">${t("Invite others who shop here", "Andere einladen, die hier einkaufen")}</button>`
+    : "";
 
   return `
     <h1>${esc(storeLabel(store))}</h1>
@@ -506,6 +519,7 @@ export function viewAisles(ui) {
         <h2>${t("No aisle confirmed in this store yet", "In diesem Markt ist noch kein Gang bestätigt")}</h2>
         <p class="muted">${t("When you find a product, tap its aisle number. One tap, and you and the next shopper know where it is.", "Wenn du ein Produkt findest, tipp auf seine Gangnummer. Ein Tipp, und du und die Nächsten wissen, wo es steht.")}</p>
       </div>`}
+    ${invite}
     ${noShared ? `<p class="notice">${t("This store was added without location, so it gets no aisles from other shoppers.", "Dieser Markt wurde ohne Standort hinzugefügt und bekommt deshalb keine Gänge von anderen.")} <a href="#stores">${t("Add it by location", "Per Standort hinzufügen")}</a></p>` : ""}
     ${open.length ? `
       <h2>${t("Not confirmed here yet", "Hier noch nicht bestätigt")}</h2>
@@ -680,8 +694,8 @@ function countingNote() {
       </button>`;
   return `
       <p>${t(
-        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, the chain of a store you add, and that an aisle was saved. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
-        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, die Kette eines Marktes, den du hinzufügst, und dass ein Gang gemerkt wurde. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
+        "To see whether ShelfScout is used and what is missing, the app sends anonymous counts to the ShelfScout service: that the app or a product page was opened and in which language, whether a search found something, the words of a search that found nothing, the chain of a store you add, and that an aisle was saved or the app was shared or installed. The service only adds 1 to a daily total. No cookie, no id and no IP address is stored, so nobody can tell which counts came from you.",
+        "Um zu sehen, ob ShelfScout genutzt wird und was fehlt, sendet die App anonyme Zählungen an den ShelfScout-Dienst: dass die App oder eine Produktseite geöffnet wurde und in welcher Sprache, ob eine Suche etwas gefunden hat, die Wörter einer Suche ohne Treffer, die Kette eines Marktes, den du hinzufügst, und dass ein Gang gemerkt oder die App geteilt oder installiert wurde. Der Dienst zählt nur eine Tagessumme um 1 hoch. Es wird kein Cookie, keine Kennung und keine IP-Adresse gespeichert, also kann niemand erkennen, welche Zählungen von dir stammen."
       )}</p>
       <p>${state}</p>`;
 }

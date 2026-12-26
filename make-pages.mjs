@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SECTIONS, ZONES, PRODUCTS, slugify } from "./js/data.js";
+import { SECTIONS, ZONES, PRODUCTS, germanSlug } from "./js/data.js";
 import { SECTION_TIPS, ZONE_TEXTS, PRODUCT_TIPS, NOT_SOLD } from "./js/data-de.js";
 
 // The address the app is published at. Change it here if the app ever moves.
@@ -17,9 +17,6 @@ const CHAINS = "Edeka, Rewe, Lidl, Aldi, Penny, Netto";
 
 const esc = (text) =>
   String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
-// German page names keep their umlauts readable: "Äpfel" -> "aepfel".
-const germanSlug = (text) => slugify(text.replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue"));
 
 // ---- Texts in both languages ---------------------------------------------
 
@@ -127,7 +124,8 @@ function frame(lang, { file, otherFile, title, description, body }) {
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${address(lang, file)}">
-  <meta property="og:image" content="${SITE}icons/icon-512.png">
+  <meta property="og:image" content="${SITE}icons/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#173A6B">
   <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../css/app.css">

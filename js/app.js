@@ -8,7 +8,7 @@ import { searchOnline } from "./online.js";
 import * as shared from "./shared.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
-import { CHAINS } from "./data.js";
+import { CHAINS, germanSlug } from "./data.js";
 
 const view = document.getElementById("view");
 const overlay = document.getElementById("overlay");
@@ -26,6 +26,7 @@ const ui = {
   here: null,           // last known position { lat, lon }
   nearby: null,         // shops found around `here`
   online: null,         // brand-product search: { query, loading, error, items }
+  canInstall: false,    // true while the browser offers to install the app
 };
 
 const TABS = ["find", "aisles", "list"];
@@ -168,6 +169,50 @@ function share(item, aisle) {
 async function fetchShared() {
   if (await shared.loadShared(store.activeStore())) refresh();
 }
+
+// ---- Sharing and installing -----------------------------------------------------
+
+// The address the app is served from, and a product's page for Google
+// (made by make-pages.mjs). A shared link to that page shows a preview.
+const SITE = new URL(".", location.href).href;
+const productPage = (product) => `${SITE}${lang}/${lang === "de" ? germanSlug(product.de) : product.id}.html`;
+
+// Hand a text and a link to the phone's own share sheet. Where there is
+// none (most laptops), copy them instead.
+async function shareLink(what, text, url) {
+  count("share", what);
+  if (navigator.share) {
+    try {
+      await navigator.share({ text, url });
+    } catch {
+      // The user closed the share sheet.
+    }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast(t("Copied. Paste it into a message.", "Kopiert. Füg es in eine Nachricht ein."));
+  } catch {
+    toast(url); // copying is not allowed here: at least show the link
+  }
+}
+
+// Chrome and Edge announce when the app can be installed. We keep that
+// offer and show our own Install button on the start screen. (iPhones have
+// no such offer; they get the hint card in the tutorial.)
+let installOffer = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault(); // no automatic banner
+  installOffer = event;
+  ui.canInstall = true;
+  refresh();
+});
+window.addEventListener("appinstalled", () => {
+  installOffer = null;
+  ui.canInstall = false;
+  count("install", "done");
+  refresh();
+});
 
 // ---- Tutorial -----------------------------------------------------------------
 
@@ -356,6 +401,39 @@ const actions = {
   // Language buttons on the About screen. The app restarts in that language.
   "set-language"({ lang: choice }) {
     if (choice !== lang) setLanguage(choice);
+  },
+  // Sharing
+  "share-app"() {
+    shareLink("app", t(
+      "Find anything in a German supermarket: the section, the sign and the aisle. Free, no account.",
+      "Finde alles im Supermarkt: Abteilung, Schild und Gang. Kostenlos, ohne Anmeldung."
+    ), SITE);
+  },
+  "share-product"({ id }) {
+    const product = catalog.productById(id);
+    if (!product) return;
+    const sign = catalog.sectionOf(product).de;
+    shareLink("product", t(
+      `${product.name} in a German supermarket: look for the sign “${sign}”.`,
+      `${product.name} im Supermarkt: Achte auf das Schild „${sign}“.`
+    ), product.custom ? SITE : productPage(product)); // a user's own product has no page
+  },
+  "share-store"() {
+    const active = store.activeStore();
+    if (!active) return;
+    const label = store.storeLabel(active);
+    shareLink("store", t(
+      `I am adding the aisles of ${label} to ShelfScout, so everyone finds things faster there. Add the ones you know:`,
+      `Ich trage die Gänge von ${label} in ShelfScout ein, damit dort alle schneller finden. Trag ein, was du kennst:`
+    ), SITE);
+  },
+  async install() {
+    if (!installOffer) return;
+    installOffer.prompt();
+    await installOffer.userChoice.catch(() => {});
+    installOffer = null; // an offer can be used once
+    ui.canInstall = false;
+    refresh();
   },
   // The switch for anonymous counts on the About screen.
   "toggle-counting"() {
@@ -564,7 +642,9 @@ function countSearchSoon() {
 translateFrame();
 window.addEventListener("hashchange", onNavigate);
 onNavigate();
-if (!store.state.seenIntro) openIntro();
+// The tutorial opens on the first visit to the start screen. A visitor who
+// followed a link to one product gets that answer first, the tutorial later.
+if (!store.state.seenIntro && currentRoute().name === "find") openIntro();
 count("open", lang);
 selectStoreByPosition().then(fetchShared);
 shared.sendOutbox();

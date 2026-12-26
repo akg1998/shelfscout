@@ -11,6 +11,8 @@
 //   miss     the words typed        what the search could not find
 //   store    Edeka                  the chain of a store that was added
 //   aisle    saved | confirmed      an aisle was saved or confirmed
+//   share    app | product | store  a Share button was tapped
+//   install  done                   the app was installed from the Install button
 
 import { SERVICE_API } from "./service.js";
 

@@ -34,6 +34,8 @@ const COUNTS = {
   miss: /^[\p{L}\p{N} &'.,\/-]{2,40}$/u,    // the words a search could not find
   store: /^[\p{L}\p{N} .-]{1,20}$/u,        // chain of a store that was added
   aisle: /^(saved|confirmed)$/,             // an aisle was saved or confirmed
+  share: /^(app|product|store)$/,           // a Share button was tapped
+  install: /^done$/,                        // the app was installed
 };
 const NEW_LABELS_PER_DAY = 3000;            // against filling the database with junk
 
