@@ -112,6 +112,15 @@ export function knownSpot(product) {
   return sharedSpot(store, "p:" + product.id) || sharedSpot(store, "s:" + product.sec);
 }
 
+// The aisle of a whole area in a store: saved by the user or, failing that,
+// reported by other shoppers. null while nobody has confirmed it there.
+export function sectionAisle(store, sectionId) {
+  if (!store) return null;
+  const own = store.aisles[sectionId];
+  if (own) return { aisle: own, at: store.aisleAt?.[sectionId] };
+  return sharedSpot(store, "s:" + sectionId);
+}
+
 // What other shoppers reported for a product ("p:eggs") or area ("s:dairy").
 export function sharedSpot(store, item) {
   if (!state.share) return null;

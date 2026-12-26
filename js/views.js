@@ -7,9 +7,8 @@
 // Every text is written in both languages, side by side: t("English", "Deutsch").
 
 import { CHAINS, TRICKY_IDS, IMPRINT, OFFERS } from "./data.js";
-import { state, activeStore, knownSpot, sharedSpot, isOnList, storeLabel } from "./store.js";
-import { zones, sections, sectionById, sectionOf, productById, productsIn, search } from "./catalog.js";
-import { storeMap } from "./map.js";
+import { state, activeStore, knownSpot, sharedSpot, sectionAisle, isOnList, storeLabel } from "./store.js";
+import { sections, sectionById, sectionOf, allProducts, productById, productsIn, search } from "./catalog.js";
 import { canLocate } from "./locate.js";
 import { SHARED_API, sharingOn } from "./shared.js";
 import { t, german, lang } from "./lang.js";
@@ -118,14 +117,35 @@ function signBoard(section) {
     </div>`;
 }
 
-// The floor plan with this area highlighted.
-function mapCard(section) {
+// Shown while nobody has confirmed the aisle in this store. Every store is
+// laid out differently, so the app gives the usual place in words, marks it
+// as unconfirmed and draws no floor plan.
+function usualPlaceCard(section, store) {
+  const status = store
+    ? t(`Not confirmed in ${esc(storeLabel(store))} yet`, `Bei ${esc(storeLabel(store))} noch nicht bestätigt`)
+    : t("No store chosen", "Kein Markt gewählt");
+  const advice = store
+    ? t("Every store is laid out differently. Found it? Save the aisle below.", "Jeder Markt ist anders aufgebaut. Gefunden? Merk dir unten den Gang.")
+    : t("Every store is laid out differently. Choose your store to see the aisles confirmed there.", "Jeder Markt ist anders aufgebaut. Wähl deinen Markt, um die dort bestätigten Gänge zu sehen.");
   return `
-    <div class="map-card">
-      ${storeMap(section.zoneId)}
-      <p><strong>${esc(section.zone)}</strong> <span class="muted">${t("Typical layout; your store may differ.", "Typischer Aufbau; dein Markt kann abweichen.")}</span></p>
+    <div class="card hint">
+      <p class="eyebrow">${t("Usual place", "Üblicher Platz")} · ${status}</p>
+      <p><strong>${esc(section.usualPlace)}</strong></p>
+      <p class="muted">${advice}</p>
     </div>`;
 }
+
+// Who confirmed an aisle: the user, or how many other shoppers.
+function whoPill(spot) {
+  if (!spot.shared) return `<span class="pill pill-own">${t("You", "Du")}</span>`;
+  const text = spot.votes >= 2
+    ? t(`${spot.votes} shoppers`, `${spot.votes} Personen`)
+    : t("Unconfirmed", "Unbestätigt"); // one report only
+  return `<span class="pill pill-shared">${text}</span>`;
+}
+
+// The second line under an area's sign word.
+const areaSub = (section) => (german ? section.signs.map(esc).join(" · ") : esc(section.en));
 
 // A fold-out panel. It stays open across re-draws while its id is in ui.open.
 function panel(ui, id, title, body) {
@@ -376,7 +396,7 @@ export function viewProduct(product, ui) {
     ${ownCard}
     ${signBoard(section)}
     ${product.moved ? `<p class="muted">${t("You moved this product to this area.", "Du hast dieses Produkt in diesen Bereich verschoben.")}</p>` : ""}
-    ${mapCard(section)}
+    ${spot ? "" : usualPlaceCard(section, store)}
     <div class="card tip"><p>${esc(product.moved ? section.tip : product.tip || section.tip)}</p></div>
     ${listButton}
     ${panel(ui, "spot-panel", own ? t("Change your saved aisle", "Gemerkten Gang ändern") : t("Found it? Save the aisle", "Gefunden? Gang merken"), saveBody)}
@@ -397,35 +417,93 @@ function viewMissing(backHref) {
     </div>`;
 }
 
-// ---- Map --------------------------------------------------------------------
+// ---- Aisles -----------------------------------------------------------------
+// The layout of one store, as far as it is known: only aisles that the user
+// or other shoppers confirmed in this very store. Nothing is guessed.
 
-export function viewMap(ui) {
-  const store = activeStore();
-  const zone = zones.find((entry) => entry.id === ui.zone);
-  const shown = zone ? sections.filter((section) => section.zoneId === zone.id) : sections;
-
+// A plain list of areas, each leading to its own page.
+function areaRows(list) {
   return `
-    <h1>${t("Store map", "Marktplan")}</h1>
-    <p class="lead">${t("A typical German grocery store. Tap an area to see what is there.", "Ein typischer deutscher Supermarkt. Tipp auf einen Bereich, um zu sehen, was dort steht.")}</p>
-    ${storeMap(ui.zone, true)}
-    <div class="group-head">
-      <h2>${zone ? esc(zone.text) : t("All areas in walking order", "Alle Bereiche in Laufrichtung")}</h2>
-      ${zone ? `<button class="btn btn-quiet" data-action="pick-zone" data-id="">${t("Show all", "Alle zeigen")}</button>` : ""}
-    </div>
     <ul class="rows">
-      ${shown.map((section) => `
+      ${list.map((section) => `
         <li class="row">
           <a class="row-main" href="#s-${section.id}">
-            <span class="stop">${section.stop}</span>
             <span class="row-text">
               <span class="row-sign" lang="de">${esc(section.de)}</span>
-              <span class="row-sub">${german ? section.signs.map(esc).join(" · ") : esc(section.en)}</span>
+              <span class="row-sub">${areaSub(section)}</span>
             </span>
-            ${store?.aisles[section.id] ? `<span class="pill pill-own">${aisleText(store.aisles[section.id])}</span>` : ""}
             <span class="row-arrow" aria-hidden="true">›</span>
           </a>
         </li>`).join("")}
     </ul>`;
+}
+
+export function viewAisles(ui) {
+  const store = activeStore();
+  const why = t(
+    "Every store is laid out differently, so the app shows only aisles that were confirmed in your store.",
+    "Jeder Markt ist anders aufgebaut. Deshalb zeigt die App nur Gänge, die in deinem Markt bestätigt wurden."
+  );
+
+  if (!store) {
+    return `
+      <h1>${t("Aisles in your store", "Gänge in deinem Markt")}</h1>
+      <p class="lead">${why}</p>
+      <div class="card">
+        <h2>${t("Which store are you in?", "In welchem Markt bist du?")}</h2>
+        ${storePicker(ui)}
+      </div>
+      <h2>${t("All areas", "Alle Bereiche")}</h2>
+      ${areaRows(sections)}`;
+  }
+
+  // Everything confirmed in this store: whole areas and single products.
+  const places = [];
+  const open = [];
+  for (const section of sections) {
+    const spot = sectionAisle(store, section.id);
+    if (!spot) open.push(section);
+    else places.push({ spot, href: "#s-" + section.id, name: `<span class="row-sign" lang="de">${esc(section.de)}</span>`, sub: areaSub(section) });
+  }
+  for (const product of allProducts()) {
+    const own = store.spots[product.id];
+    const spot = own?.aisle ? own : sharedSpot(store, "p:" + product.id);
+    if (spot?.aisle) places.push({ spot, href: "#p-" + product.id, name: `<span class="row-name">${esc(product.name)}</span>`, sub: esc(sectionOf(product).de) });
+  }
+  // Aisle 2 before aisle 10, letters after numbers.
+  places.sort((a, b) => a.spot.aisle.localeCompare(b.spot.aisle, undefined, { numeric: true }));
+
+  const noShared = SHARED_API && state.share && !store.osm;
+
+  return `
+    <h1>${esc(storeLabel(store))}</h1>
+    <p class="lead">${why}</p>
+    ${places.length ? `
+      <h2>${t("Confirmed in this store", "In diesem Markt bestätigt")}</h2>
+      <ul class="rows">
+        ${places.map((place) => `
+          <li class="row">
+            <a class="row-main" href="${place.href}">
+              <span class="stop" aria-label="${aisleText(place.spot.aisle)}">${esc(place.spot.aisle)}</span>
+              <span class="row-text">
+                ${place.name}
+                <span class="row-sub">${place.sub}</span>
+                <span class="row-where">${whoPill(place.spot)}</span>
+              </span>
+              <span class="row-arrow" aria-hidden="true">›</span>
+            </a>
+          </li>`).join("")}
+      </ul>
+      <p class="muted">${t("The yellow number is the aisle.", "Die gelbe Zahl ist der Gang.")}</p>` : `
+      <div class="card">
+        <h2>${t("No aisle confirmed in this store yet", "In diesem Markt ist noch kein Gang bestätigt")}</h2>
+        <p class="muted">${t("When you find a product, tap its aisle number. One tap, and you and the next shopper know where it is.", "Wenn du ein Produkt findest, tipp auf seine Gangnummer. Ein Tipp, und du und die Nächsten wissen, wo es steht.")}</p>
+      </div>`}
+    ${noShared ? `<p class="notice">${t("This store was added without location, so it gets no aisles from other shoppers.", "Dieser Markt wurde ohne Standort hinzugefügt und bekommt deshalb keine Gänge von anderen.")} <a href="#stores">${t("Add it by location", "Per Standort hinzufügen")}</a></p>` : ""}
+    ${open.length ? `
+      <h2>${t("Not confirmed here yet", "Hier noch nicht bestätigt")}</h2>
+      <p class="muted">${t("Found one of these? Open it and tap its aisle number.", "Einen davon gefunden? Öffne ihn und tipp auf die Gangnummer.")}</p>
+      ${areaRows(open)}` : ""}`;
 }
 
 export function viewSection(section, ui) {
@@ -445,7 +523,7 @@ export function viewSection(section, ui) {
       </div>` : ""}
     ${shared ? sharedCard(shared, store) : ""}
     ${signBoard(section)}
-    ${mapCard(section)}
+    ${aisle || shared ? "" : usualPlaceCard(section, store)}
     <div class="card tip"><p>${esc(section.tip)}</p></div>
     ${section.id === "nonfood" ? offersLink(store) : ""}
     ${store ? panel(ui, "spot-panel", aisle ? t("Change the aisle of this area", "Gang dieses Bereichs ändern") : t("Save the aisle of this area", "Gang dieses Bereichs merken"), `
@@ -466,7 +544,7 @@ export function viewSection(section, ui) {
 export function viewList() {
   const store = activeStore();
 
-  // Group the items by store area, in walking order. Free text goes last.
+  // Group the items by store area. Free text goes last.
   const groups = new Map();
   for (const item of state.list) {
     const product = item.productId ? productById(item.productId) : null;
@@ -475,7 +553,13 @@ export function viewList() {
     if (!groups.has(key)) groups.set(key, { section, entries: [] });
     groups.get(key).entries.push({ item, product });
   }
-  const ordered = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, group]) => group);
+  // Order of the groups: by aisle when every area on the list has a confirmed
+  // aisle in this store, otherwise the order most stores use.
+  const groupList = [...groups.entries()].map(([key, group]) => ({ ...group, key, spot: group.section && sectionAisle(store, group.section.id) }));
+  const byAisle = groupList.some((group) => group.section) && groupList.every((group) => !group.section || group.spot);
+  const ordered = groupList.sort((a, b) =>
+    byAisle && a.spot && b.spot ? a.spot.aisle.localeCompare(b.spot.aisle, undefined, { numeric: true }) : a.key - b.key
+  );
   const doneCount = state.list.filter((item) => item.done).length;
 
   // Second line of a row: the German shelf label, unless the row already says it.
@@ -509,12 +593,14 @@ export function viewList() {
       <button class="btn btn-primary">${t("Add", "Hinzufügen")}</button>
     </form>
     ${state.list.length ? `
-      <p class="muted">${t("Sorted in walking order: start at the top, finish at the checkout.", "In Laufrichtung sortiert: oben anfangen, an der Kasse aufhören.")}</p>
+      <p class="muted">${byAisle
+        ? t("Sorted by the aisles confirmed in this store.", "Nach den in diesem Markt bestätigten Gängen sortiert.")
+        : t("Grouped by area, in the order most stores use. It follows your store once its aisles are confirmed.", "Nach Bereichen geordnet, in der Reihenfolge der meisten Märkte. Sind die Gänge deines Marktes bestätigt, richtet sich die Liste danach.")}</p>
       ${ordered.map((group) => `
         <section class="group">
           <div class="group-head">
             <h2 class="row-sign" ${group.section ? `lang="de"` : ""}>${group.section ? esc(group.section.de) : t("Other items", "Sonstiges")}</h2>
-            ${group.section && store?.aisles[group.section.id] ? `<span class="pill pill-own">${aisleText(store.aisles[group.section.id])}</span>` : ""}
+            ${group.spot ? `<span class="pill ${group.spot.shared ? "pill-shared" : "pill-own"}">${aisleText(group.spot.aisle)}</span>` : ""}
           </div>
           <ul class="rows">${group.entries.map(row).join("")}</ul>
         </section>`).join("")}
@@ -522,7 +608,7 @@ export function viewList() {
     : `
       <div class="card">
         <h2>${t("Nothing on the list yet", "Noch nichts auf der Liste")}</h2>
-        <p class="muted">${t("Type an item above, or tap + next to any product. The list sorts itself so you walk through the store once.", "Tipp oben einen Artikel ein oder tipp bei einem Produkt auf +. Die Liste sortiert sich so, dass du nur einmal durch den Markt gehst.")}</p>
+        <p class="muted">${t("Type an item above, or tap + next to any product. The list groups your items by store area.", "Tipp oben einen Artikel ein oder tipp bei einem Produkt auf +. Die Liste ordnet deine Artikel nach Bereichen.")}</p>
       </div>`}`;
 }
 
@@ -595,8 +681,8 @@ export function viewAbout(ui) {
         "<strong>In welchem Bereich ein Produkt steht:</strong> zuverlässig. Pizza liegt in jedem Markt in der Tiefkühlung."
       )}</p>
       <p>${t(
-        "<strong>Where that area is in your branch:</strong> a typical layout. No German chain publishes shelf positions or live stock, so no app can show them.",
-        "<strong>Wo dieser Bereich in deinem Markt ist:</strong> ein typischer Aufbau. Keine deutsche Kette veröffentlicht Regalplätze oder aktuelle Bestände, deshalb kann keine App sie zeigen."
+        "<strong>The aisle in your store:</strong> shown only when you or other shoppers confirmed it there. Every store is laid out differently, and no German chain publishes shelf positions or live stock, so the app draws no floor plan and marks the usual place as unconfirmed.",
+        "<strong>Der Gang in deinem Markt:</strong> wird nur gezeigt, wenn du oder andere ihn dort bestätigt haben. Jeder Markt ist anders aufgebaut, und keine deutsche Kette veröffentlicht Regalplätze oder aktuelle Bestände. Deshalb zeichnet die App keinen Plan und kennzeichnet den üblichen Platz als unbestätigt."
       )}</p>
       <p>${t(
         "<strong>The aisles you save:</strong> exact for your store. They show their date, because stores rearrange shelves.",
@@ -675,26 +761,26 @@ export function viewIntro() {
     {
       title: t("Look up for the sign", "Achte auf das Schild"),
       text: t(
-        "You get the German sign above the aisle and a map with the way from the entrance.",
-        "Du siehst das Schild über dem Gang und einen Plan mit dem Weg vom Eingang."
+        "You get the German sign above the aisle and a tip on what it stands next to.",
+        "Du siehst das Schild über dem Gang und einen Tipp, woneben das Produkt steht."
       ),
       art: `
         <div class="sign" lang="de">
           <strong class="sign-main">Tiefkühlkost</strong>
           <span class="sign-also">TK · Pizza · Eis</span>
         </div>
-        ${storeMap("frozen")}`,
+        <div class="card tip"><p>${esc(productById("frozen-pizza")?.tip)}</p></div>`,
     },
     {
       title: t("Found it? Tap the aisle", "Gefunden? Tipp auf den Gang"),
       text: sharingOn()
         ? t(
-          "One tap saves the aisle number. Next time it shows first, and other shoppers of that store see it too.",
-          "Ein Tipp speichert die Gangnummer. Beim nächsten Mal steht sie ganz oben, und andere, die dort einkaufen, sehen sie auch."
+          "Every store is laid out differently. One tap saves the aisle for this store; next time it shows first, and other shoppers of that store see it too.",
+          "Jeder Markt ist anders aufgebaut. Ein Tipp speichert den Gang für diesen Markt; beim nächsten Mal steht er ganz oben, und andere, die dort einkaufen, sehen ihn auch."
         )
         : t(
-          "One tap saves the aisle number. Next time the app shows it first.",
-          "Ein Tipp speichert die Gangnummer. Beim nächsten Mal zeigt die App sie zuerst."
+          "Every store is laid out differently. One tap saves the aisle for this store, and next time the app shows it first.",
+          "Jeder Markt ist anders aufgebaut. Ein Tipp speichert den Gang für diesen Markt, und beim nächsten Mal zeigt die App ihn zuerst."
         ),
       art: `
         <div class="card own">
@@ -706,10 +792,10 @@ export function viewIntro() {
         </div>`,
     },
     {
-      title: t("Shop in walking order", "Einkaufen in Laufrichtung"),
+      title: t("One list, sorted by area", "Eine Liste, nach Bereichen sortiert"),
       text: t(
-        "Your list sorts itself from the entrance to the checkout, so you walk through the store once.",
-        "Deine Liste sortiert sich vom Eingang bis zur Kasse. So gehst du nur einmal durch den Markt."
+        "Your list groups what you need by store area. Once the aisles of your store are confirmed, it follows them.",
+        "Deine Liste ordnet alles nach Bereichen. Sind die Gänge deines Marktes bestätigt, richtet sie sich danach."
       ),
       art: `
         <ul class="rows">

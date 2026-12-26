@@ -200,7 +200,7 @@ h2 { font: 600 17px/1.3 var(--font-body); }
   100% { transform: rotate(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sign, .map-walk, .map-pulse { animation: none; }
+  .sign { animation: none; }
   .toast { transition: none; }
 }
 
@@ -220,35 +220,6 @@ h2 { font: 600 17px/1.3 var(--font-body); }
   border: 0; background: none; color: #566176; font-size: 28px; line-height: 1; cursor: pointer;
 }
 
-/* ---- Store map ----------------------------------------------------------- */
-
-.map-card { display: flex; flex-direction: column; gap: 6px; }
-.map { display: block; width: 100%; height: auto; }
-.map-wall { fill: none; stroke: var(--muted); stroke-width: 2; }
-.zone { fill: var(--shelf); stroke: var(--line); stroke-width: 1.5; }
-.zone.is-target { fill: var(--tag); stroke: var(--tag-ink); }
-.zone[role="button"] { cursor: pointer; }
-.zone[role="button"]:focus-visible { outline: none; stroke: var(--ink); stroke-width: 3; }
-/* Labels carry an outline in the box colour, so the line passes "behind" them. */
-.zone-label, .map-exit { fill: var(--ink); font: 600 11px var(--font-body); text-anchor: middle; pointer-events: none; }
-.zone-label { paint-order: stroke; stroke: var(--shelf); stroke-width: 4px; stroke-linejoin: round; }
-.zone-label.is-target { fill: var(--tag-ink); stroke: var(--tag); }
-.map-exit { fill: var(--muted); }
-.map-walk, .map-pin, .map-pulse { pointer-events: none; }
-
-/* The walk from the entrance: a dashed line that keeps moving forward. */
-.map-walk {
-  fill: none; stroke: var(--sign); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 2 8; animation: walk 1.1s linear infinite;
-}
-.map-pin { fill: var(--sign); stroke: #ffffff; stroke-width: 2.5; }
-.map-pulse {
-  fill: var(--sign); opacity: 0.3;
-  transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-out infinite;
-}
-@keyframes walk { to { stroke-dashoffset: -10; } }
-@keyframes pulse { from { transform: scale(0.5); opacity: 0.5; } to { transform: scale(1.5); opacity: 0; } }
-
 /* ---- Cards --------------------------------------------------------------- */
 
 .card {
@@ -257,6 +228,8 @@ h2 { font: 600 17px/1.3 var(--font-body); }
   background: var(--shelf); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .tip { border-left: 5px solid var(--tag); }
+/* A usual place that nobody has confirmed in this store yet. */
+.hint { border-style: dashed; border-color: var(--muted); }
 .own { background: var(--own-bg); border-color: var(--own); }
 .own .eyebrow { color: var(--own); }
 .own-aisle { font: 700 40px/1 var(--font-sign); color: var(--own); text-transform: uppercase; }
@@ -402,7 +375,6 @@ input:not([type="checkbox"]):not([type="search"]), select {
   display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 12px 24px;
 }
 .intro-art { display: flex; flex-direction: column; gap: 14px; margin-bottom: 12px; pointer-events: none; }
-.intro-art .map { max-height: 34vh; }
 .intro-bottom { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 20px 22px; }
 
 .dots { display: flex; gap: 8px; }

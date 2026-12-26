@@ -134,20 +134,21 @@ export const SECTIONS = [
   },
 ];
 
-// The zones of the store map. Each zone groups the sections found there.
-//   label = short text drawn on the map ("\n" starts a second line)
-//   text  = the same place in a full sentence
-// The order is the walking order from entrance to checkout.
+// Where sections usually are in a German grocery store. Stores differ, so the
+// app shows this only as a hint, and only while nobody has confirmed the
+// aisle in the user's own store.
+//   text = the usual place, in a few words
+//   ids  = the sections found there
 export const ZONES = [
-  { id: "foyer", label: "Entrance", text: "In the foyer, before the shop floor", ids: ["entrance"] },
-  { id: "fresh", label: "Fruit, veg\nand bread", text: "Right after the entrance", ids: ["produce", "bakery"] },
-  { id: "dry", label: "Dry goods", text: "Dry-goods aisles in the first half of the store", ids: ["breakfast", "coffee", "baking", "pasta", "canned", "sauces", "world", "special"] },
-  { id: "specials", label: "Weekly\nspecials", text: "Bins and tables in the middle aisle", ids: ["nonfood"] },
-  { id: "chilled", label: "Chilled: milk, cheese, meat", text: "Refrigerated wall along the side or back", ids: ["dairy", "meat", "deli"] },
-  { id: "frozen", label: "Frozen,\nsweets", text: "Last third of the store", ids: ["frozen", "sweets", "snacks"] },
-  { id: "drinks", label: "Drinks", text: "Far end of the store, on the way to the checkout", ids: ["drinks", "alcohol"] },
-  { id: "household", label: "Household\nand care", text: "Last aisles before the checkout", ids: ["household", "care", "baby", "pet"] },
-  { id: "checkout", label: "Tills", text: "At the tills", ids: ["checkout"] },
+  { id: "foyer", text: "In the foyer, before the shop floor", ids: ["entrance"] },
+  { id: "fresh", text: "Right after the entrance", ids: ["produce", "bakery"] },
+  { id: "dry", text: "Dry-goods aisles in the first half of the store", ids: ["breakfast", "coffee", "baking", "pasta", "canned", "sauces", "world", "special"] },
+  { id: "specials", text: "Bins and tables in the middle aisle", ids: ["nonfood"] },
+  { id: "chilled", text: "Refrigerated wall along the side or back", ids: ["dairy", "meat", "deli"] },
+  { id: "frozen", text: "Last third of the store", ids: ["frozen", "sweets", "snacks"] },
+  { id: "drinks", text: "Far end of the store, on the way to the checkout", ids: ["drinks", "alcohol"] },
+  { id: "household", text: "Last aisles before the checkout", ids: ["household", "care", "baby", "pet"] },
+  { id: "checkout", text: "At the tills", ids: ["checkout"] },
 ];
 
 // Products grouped by the section they are shelved in.

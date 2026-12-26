@@ -31,17 +31,17 @@ export const SECTION_TIPS = {
   checkout: "Zigaretten kommen aus dem Automaten an der Kasse: Sag dem Kassenpersonal Bescheid oder drück die Markentaste. Gutscheinkarten, Batterien, Kaugummi und Rasierklingen gibt es hier auch.",
 };
 
-// Map zones, by zone id: the short label on the map and the full sentence.
+// The usual place of each zone, by zone id.
 export const ZONE_TEXTS = {
-  foyer: { label: "Eingang", text: "Im Vorraum, vor der Verkaufsfläche" },
-  fresh: { label: "Obst, Gemüse\nund Brot", text: "Gleich hinter dem Eingang" },
-  dry: { label: "Nudeln, Kaffee,\nKonserven", text: "Regalgänge in der ersten Hälfte des Marktes" },
-  specials: { label: "Aktions-\nware", text: "Wühltische und Körbe im Mittelgang" },
-  chilled: { label: "Kühlregal: Milch, Käse, Fleisch", text: "Kühlwand an der Seite oder an der Rückwand" },
-  frozen: { label: "Tiefkühl,\nSüßes", text: "Im letzten Drittel des Marktes" },
-  drinks: { label: "Getränke", text: "Am Ende des Marktes, auf dem Weg zur Kasse" },
-  household: { label: "Haushalt,\nDrogerie", text: "Letzte Gänge vor der Kasse" },
-  checkout: { label: "Kassen", text: "An der Kasse" },
+  foyer: "Im Vorraum, vor der Verkaufsfläche",
+  fresh: "Gleich hinter dem Eingang",
+  dry: "Regalgänge in der ersten Hälfte des Marktes",
+  specials: "Wühltische und Körbe im Mittelgang",
+  chilled: "Kühlwand an der Seite oder an der Rückwand",
+  frozen: "Im letzten Drittel des Marktes",
+  drinks: "Am Ende des Marktes, auf dem Weg zur Kasse",
+  household: "Letzte Gänge vor der Kasse",
+  checkout: "An der Kasse",
 };
 
 // Product tips, by product id. A product without an entry shows the tip of

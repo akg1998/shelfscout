@@ -7,10 +7,11 @@ import { german } from "./lang.js";
 import { state } from "./store.js";
 import { createSearch } from "./search.js";
 
-// Map zones with their label and sentence in the app's language.
-export const zones = ZONES.map((zone) => (german ? { ...zone, ...ZONE_TEXTS[zone.id] } : zone));
+// Zones (the usual place of a group of sections) in the app's language.
+const zones = ZONES.map((zone) => (german ? { ...zone, text: ZONE_TEXTS[zone.id] } : zone));
 
-// Sections with their stop number (walking order) and map zone added.
+// Sections with their stop number (the order most stores use) and their
+// usual place added.
 //   name = what the app calls the section: the German sign word in German,
 //          the English description in English
 export const sections = SECTIONS.map((section, i) => {
@@ -18,8 +19,7 @@ export const sections = SECTIONS.map((section, i) => {
   return {
     ...section,
     stop: i + 1,
-    zoneId: zone.id,
-    zone: zone.text,
+    usualPlace: zone.text,
     name: german ? section.de : section.en,
     tip: german ? SECTION_TIPS[section.id] : section.tip,
   };

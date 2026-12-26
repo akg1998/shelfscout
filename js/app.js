@@ -17,7 +17,6 @@ const intro = document.getElementById("intro");
 const ui = {
   query: "",            // text in the search box
   lastTab: "find",      // where "Back" leads
-  zone: null,           // zone picked on the map
   open: new Set(),      // ids of fold-out panels that are open
   confirmDelete: null,  // store id waiting for a second tap on Delete
   locating: false,      // true while looking up the position
@@ -27,7 +26,7 @@ const ui = {
   online: null,         // brand-product search: { query, loading, error, items }
 };
 
-const TABS = ["find", "map", "list"];
+const TABS = ["find", "aisles", "list"];
 const ADDED = t("Added to your list", "Auf deiner Liste");
 
 // The few texts that sit in index.html, outside the screens.
@@ -36,7 +35,7 @@ function translateFrame() {
   document.documentElement.lang = lang;
   set(".store-chip-label", t("Shopping at", "Du bist bei"));
   set("[data-tab='find'] .tab-text", t("Find", "Suchen"));
-  set("[data-tab='map'] .tab-text", t("Map", "Plan"));
+  set("[data-tab='aisles'] .tab-text", t("Aisles", "Gänge"));
   set("[data-tab='list'] .tab-text", t("List", "Liste"));
   set("#overlay button", t("Close", "Schließen"));
   document.querySelector(".store-chip").setAttribute("aria-label", t("Choose your store", "Markt wählen"));
@@ -44,13 +43,13 @@ function translateFrame() {
 }
 
 // ---- Routing ----------------------------------------------------------------
-// The address after # picks the screen: #find, #map, #list, #stores, #about,
+// The address after # picks the screen: #find, #aisles, #list, #stores, #about,
 // #p-<product id> or #s-<section id>.
 
 function currentRoute() {
   const hash = location.hash.slice(1);
   if (hash.startsWith("p-")) return { name: "product", id: hash.slice(2), tab: "find" };
-  if (hash.startsWith("s-")) return { name: "section", id: hash.slice(2), tab: "map" };
+  if (hash.startsWith("s-")) return { name: "section", id: hash.slice(2), tab: "aisles" };
   if (hash === "stores" || hash === "about") return { name: hash, tab: null };
   const name = TABS.includes(hash) ? hash : "find";
   return { name, tab: name };
@@ -60,7 +59,7 @@ function render() {
   const route = currentRoute();
 
   if (route.name === "find") view.innerHTML = views.viewFind(ui);
-  if (route.name === "map") view.innerHTML = views.viewMap(ui);
+  if (route.name === "aisles") view.innerHTML = views.viewAisles(ui);
   if (route.name === "list") view.innerHTML = views.viewList();
   if (route.name === "stores") view.innerHTML = views.viewStores(ui);
   if (route.name === "about") view.innerHTML = views.viewAbout(ui);
@@ -318,12 +317,6 @@ const actions = {
     renderFrame();
   },
 
-  // Map: tapping the highlighted zone again (or "Show all") clears it.
-  "pick-zone"({ id }) {
-    ui.zone = id && id !== ui.zone ? id : null;
-    render();
-  },
-
   // Stores
   locate,
   "quick-store"({ chain }) {
@@ -453,7 +446,6 @@ document.addEventListener("click", (event) => {
   if (target && actions[target.dataset.action]) actions[target.dataset.action](target.dataset);
 });
 
-// Map zones are drawn shapes, not real buttons: make Enter and Space work.
 document.addEventListener("keydown", (event) => {
   if (!intro.hidden) {
     if (event.key === "ArrowRight") moveIntro(1);
@@ -461,11 +453,6 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeIntro();
   }
   if (event.key === "Escape") overlay.hidden = true;
-  const zone = event.target.closest?.("[role='button'][data-action]");
-  if (zone && (event.key === "Enter" || event.key === " ")) {
-    event.preventDefault();
-    zone.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  }
 });
 
 // Remember which fold-out panels are open, so a re-draw does not close them.
