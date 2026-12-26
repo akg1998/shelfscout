@@ -1,0 +1,21 @@
+/* Extra styles for the pages Google can find (folders en/ and de/, made by
+   make-pages.mjs). They reuse app.css and scroll like a normal web page. */
+
+html, body { height: auto; }
+.app { height: auto; min-height: 100vh; }
+
+main {
+  flex: 1;
+  padding: 8px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+a.btn { text-decoration: none; }
+main h2 { margin-top: 6px; }
+
+.foot {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 16px; border-top: 1px solid var(--line);
+}

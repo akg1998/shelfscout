@@ -4,6 +4,7 @@
   "description": "Find any product in a German grocery store.",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "pages": "node make-pages.mjs"
   }
 }

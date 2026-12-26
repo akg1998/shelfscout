@@ -23,7 +23,8 @@ const TYPES = {
 http
   .createServer((request, response) => {
     const urlPath = decodeURIComponent(request.url.split("?")[0]);
-    const file = path.join(ROOT, urlPath === "/" ? "index.html" : urlPath);
+    // A folder address such as "/" or "/en/" shows the index.html inside it.
+    const file = path.join(ROOT, urlPath.endsWith("/") ? urlPath + "index.html" : urlPath);
 
     // Never serve anything outside this folder.
     if (!file.startsWith(ROOT)) {
