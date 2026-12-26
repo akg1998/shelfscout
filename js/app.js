@@ -268,17 +268,20 @@ async function loadPhotos(product, otherShops = false) {
 
 // ---- Search helper ------------------------------------------------------------------
 
-// When the app has no entry for what was typed, ask the helper once the
-// user has stopped typing for a moment (see helper.js).
+// When the app has no entry for what was typed, ask the helper (see
+// helper.js). It waits until the user has stopped typing for two seconds,
+// so a half-typed word is not sent; "now" skips the wait, for when the user
+// presses the search key.
+const HELPER_WAIT = 2000;
 let helperTimer;
-function helpSoon() {
+function helpSoon(now = false) {
   clearTimeout(helperTimer);
   const text = ui.query.trim();
   if (ui.helper?.query !== text) ui.helper = null;
-  if (!canHelp || text.length < 3) return;
+  if (ui.helper || !canHelp || text.length < 3) return;
   const hits = catalog.search(text);
   if (hits.length && !hits[0].loose) return; // the app knows this one
-  helperTimer = setTimeout(() => runHelper(text), 900);
+  helperTimer = setTimeout(() => runHelper(text), now ? 0 : HELPER_WAIT);
 }
 
 async function runHelper(text) {
@@ -669,6 +672,7 @@ const value = (id) => document.getElementById(id).value;
 const forms = {
   search() {
     document.getElementById("q").blur(); // closes the phone keyboard
+    helpSoon(true); // the user has finished typing
   },
   "list-add"() {
     const text = value("list-input").trim();
