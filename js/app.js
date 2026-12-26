@@ -31,15 +31,20 @@ const ADDED = t("Added to your list", "Auf deiner Liste");
 
 // The few texts that sit in index.html, outside the screens.
 function translateFrame() {
-  const set = (selector, text) => (document.querySelector(selector).textContent = text);
+  // A missing element is skipped: for a few minutes after an update a phone
+  // can hold an older index.html than this file, and the app must still start.
+  const set = (selector, text) => {
+    const element = document.querySelector(selector);
+    if (element) element.textContent = text;
+  };
   document.documentElement.lang = lang;
   set(".store-chip-label", t("Shopping at", "Du bist bei"));
   set("[data-tab='find'] .tab-text", t("Find", "Suchen"));
   set("[data-tab='aisles'] .tab-text", t("Aisles", "Gänge"));
   set("[data-tab='list'] .tab-text", t("List", "Liste"));
   set("#overlay button", t("Close", "Schließen"));
-  document.querySelector(".store-chip").setAttribute("aria-label", t("Choose your store", "Markt wählen"));
-  document.querySelector(".tabs").setAttribute("aria-label", t("Main", "Hauptmenü"));
+  document.querySelector(".store-chip")?.setAttribute("aria-label", t("Choose your store", "Markt wählen"));
+  document.querySelector(".tabs")?.setAttribute("aria-label", t("Main", "Hauptmenü"));
 }
 
 // ---- Routing ----------------------------------------------------------------

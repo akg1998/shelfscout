@@ -1,7 +1,7 @@
 // Service worker: keeps a copy of the app on the phone so it opens without
 // signal inside the store. Change VERSION whenever app files change.
 
-const VERSION = "shelfscout-v7";
+const VERSION = "shelfscout-v8";
 
 const APP_FILES = [
   "./",
@@ -29,8 +29,12 @@ const APP_FILES = [
   "fonts/barlow-condensed-latin-700-normal.woff2",
 ];
 
+// "reload" fetches every file fresh from the server. Without it the browser
+// may hand over files it kept from the previous version, and the saved copy
+// would be a mix of old and new files that do not fit together.
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(APP_FILES)));
+  const fresh = APP_FILES.map((file) => new Request(file, { cache: "reload" }));
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(fresh)));
   self.skipWaiting();
 });
 
@@ -43,14 +47,18 @@ self.addEventListener("activate", (event) => {
 });
 
 // Try the network first so updates arrive; fall back to the saved copy offline.
+// "no-cache" makes the browser ask the server whether its copy of a file is
+// still current, so after an update all files change together.
 self.addEventListener("fetch", (event) => {
   // Only the app's own files; the shop lookup goes straight to the network.
   if (event.request.method !== "GET" || !event.request.url.startsWith(self.location.origin)) return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request.url, { cache: "no-cache" })
       .then((response) => {
-        const copy = response.clone();
-        caches.open(VERSION).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(VERSION).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        }
         return response;
       })
       .catch(() => caches.match(event.request, { ignoreSearch: true }))

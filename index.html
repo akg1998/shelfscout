@@ -51,6 +51,20 @@
     <button class="btn" data-action="close-overlay">Close</button>
   </div>
 
+  <!-- If the app cannot start, say so instead of showing an empty screen.
+       This can happen for a few minutes while an update is half loaded. -->
+  <script>
+    window.addEventListener("error", function () {
+      var view = document.getElementById("view");
+      if (view.childElementCount) return; // the app is running
+      var german = (navigator.language || "").toLowerCase().indexOf("de") === 0;
+      view.innerHTML =
+        '<div class="card"><h2>' + (german ? "ShelfScout konnte nicht starten" : "ShelfScout could not start") + "</h2>" +
+        '<p class="muted">' + (german ? "Das passiert meist während eines Updates. Bitte in einer Minute neu laden." : "This usually happens during an update. Please reload in a minute.") + "</p>" +
+        '<button class="btn btn-primary" onclick="location.reload()">' + (german ? "Neu laden" : "Reload") + "</button></div>";
+    }, true);
+  </script>
+
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
