@@ -28,10 +28,15 @@ function switchedOff() {
   }
 }
 
+// Work on the app itself (the test address on the developer's computer)
+// never counts, so the numbers show real visitors only.
+const testing = location.hostname === "localhost";
+
 // Counting is on in every browser, also in those that send a "do not track"
 // signal (Brave does by default): these counts follow nobody. The switch on
-// the About screen turns it off.
-export const countingOn = () => Boolean(SERVICE_API) && !switchedOff();
+// the About screen turns it off; the owner uses it on their own devices to
+// keep their testing out of the numbers.
+export const countingOn = () => Boolean(SERVICE_API) && !testing && !switchedOff();
 
 // The switch on the About screen.
 export function setCounting(on) {
