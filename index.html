@@ -1,79 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ShelfScout</title>
-  <meta name="claude:search" content="ShelfScout is a phone app for finding products inside German grocery stores such as Edeka, Rewe, Lidl, Aldi, Penny and Netto. Type a product in English or German and it shows the store section, the overhead sign to look for, where that section usually is, and a German sentence to ask staff. It also keeps a shopping list grouped by store area. Available in English and German. Supermarket product finder, store navigator.">
-  <meta name="description" content="Find any product in a German grocery store: the section it is in, the sign to look for and where that section usually is.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="ShelfScout: find anything in a German supermarket">
-  <meta property="og:description" content="Type a product in English or German and see the section it is in and the sign to look for. Free, no account.">
-  <meta property="og:url" content="https://akg1998.github.io/shelfscout/">
-  <meta property="og:image" content="https://akg1998.github.io/shelfscout/icons/preview.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#173A6B">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css">
+  <title>ShelfScout has moved</title>
+  <link rel="canonical" href="https://shelf-scout.github.io/">
+  <!-- ShelfScout now lives at shelf-scout.github.io. This page sends visitors
+       there and keeps the part after "#", so links to a product still work. -->
+  <script>location.replace("https://shelf-scout.github.io/" + location.hash);</script>
+  <meta http-equiv="refresh" content="2; url=https://shelf-scout.github.io/">
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <a class="brand" href="#find">Shelf<span>Scout</span></a>
-      <a class="store-chip" href="#stores" aria-label="Choose your store">
-        <span class="store-chip-label">Shopping at</span>
-        <span id="store-chip">Choose store</span>
-      </a>
-    </header>
-
-    <main id="view" tabindex="-1"></main>
-
-    <nav class="tabs" aria-label="Main">
-      <a href="#find" data-tab="find">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-        <span class="tab-text">Find</span>
-      </a>
-      <a href="#areas" data-tab="areas">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/></svg>
-        <span class="tab-text">Areas</span>
-      </a>
-      <a href="#list" data-tab="list">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>
-        <span class="tab-text">List</span> <span class="badge" id="list-count" hidden>0</span>
-      </a>
-    </nav>
-  </div>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <div id="intro" class="intro" hidden>
-    <div class="intro-inner"></div>
-  </div>
-
-  <div id="overlay" class="overlay" hidden>
-    <p id="overlay-text" lang="de"></p>
-    <div class="actions">
-      <button class="btn" id="overlay-speak" data-action="speak-overlay">Hear it</button>
-      <button class="btn" data-action="close-overlay">Close</button>
-    </div>
-  </div>
-
-  <!-- If the app cannot start, say so instead of showing an empty screen.
-       This can happen for a few minutes while an update is half loaded. -->
-  <script>
-    window.addEventListener("error", function () {
-      var view = document.getElementById("view");
-      if (view.childElementCount) return; // the app is running
-      var german = (navigator.language || "").toLowerCase().indexOf("de") === 0;
-      view.innerHTML =
-        '<div class="card"><h2>' + (german ? "ShelfScout konnte nicht starten" : "ShelfScout could not start") + "</h2>" +
-        '<p class="muted">' + (german ? "Das passiert meist während eines Updates. Bitte in einer Minute neu laden." : "This usually happens during an update. Please reload in a minute.") + "</p>" +
-        '<button class="btn btn-primary" onclick="location.reload()">' + (german ? "Neu laden" : "Reload") + "</button></div>";
-    }, true);
-  </script>
-
-  <script type="module" src="js/app.js"></script>
+  <p>ShelfScout has moved to <a href="https://shelf-scout.github.io/">shelf-scout.github.io</a>.</p>
 </body>
 </html>

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShelfScout has moved</title>
+  <!-- Every other old address, for example /shelfscout/en/eggs.html, is sent
+       to the same page at the new address. -->
+  <script>
+    const page = location.pathname.replace(/^\/shelfscout\/?/, "");
+    location.replace("https://shelf-scout.github.io/" + page + location.hash);
+  </script>
+</head>
+<body>
+  <p>ShelfScout has moved to <a href="https://shelf-scout.github.io/">shelf-scout.github.io</a>.</p>
+</body>
+</html>
