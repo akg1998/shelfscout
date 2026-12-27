@@ -55,6 +55,7 @@ Once installed, the app also opens without a connection.
 - Your stores, your shopping list and your own products stay on your device.
 - Your position is read only when you tap "Use my current location" (it is sent once to OpenStreetMap to list nearby shops) and, if you allowed location, when the app opens, to select the saved store you are standing in.
 - Search by photo: a barcode is read on your phone; otherwise a small copy of the photo is sent to the ShelfScout service and an AI model at Cloudflare to be recognised, and is not stored.
+- Search by voice: a recording of a few seconds is sent to the ShelfScout service and an AI speech model at Cloudflare to be written down, and is not stored.
 - When a search finds no exact match, the words are sent to the service and an AI model at Cloudflare to work out what you mean. The service keeps the words and the answer, not who asked.
 - The app sends anonymous counts (for example "the app was opened" or "a search found nothing") so we can see whether it is used and what is missing. No cookie, id or IP address is stored. You can switch this off on the About screen.
 
@@ -101,6 +102,7 @@ The app talks to three outside services:
 | `js/locate.js` | Position lookup and nearby stores from OpenStreetMap |
 | `js/online.js` | Brand-product search, product photos and barcode lookup from Open Food Facts |
 | `js/photo.js` | Search by photo: reads a barcode on the phone, or sends the photo to the service |
+| `js/voice.js` | Search by voice: records a few seconds and has the service write down what was said |
 | `js/helper.js` | Search helper: asks the service what unknown words mean |
 | `js/service.js` | Address of the online service |
 | `js/count.js` | Anonymous usage counts and their off switch |
@@ -142,7 +144,8 @@ The service runs on Cloudflare Workers and stores its data in a D1 database.
 |---|---|
 | `POST /count` `{ kind, label }` | Add 1 to today's total for that kind and label |
 | `POST /identify` `{ image }` | Name the product in a photo: `{ de, en, brand }` |
-| `POST /where` `{ q }` | What product some words mean and its section: `{ de, en, section, sold }` |
+| `POST /hear` `{ audio, lang }` | Write down what was said in a short recording: `{ text }` |
+| `POST /where` `{ q, country, heard }` | What product some words mean and its section: `{ de, en, section, sold }` |
 
 Rules it follows:
 

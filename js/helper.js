@@ -11,12 +11,13 @@ export const canHelp = Boolean(SERVICE_API);
 
 // What the helper makes of the words: { de, en, section, sold }, or null
 // when it has no answer (unknown words, no connection, the day's share used up).
-export async function askHelper(words) {
+// "heard" says the words came from the voice search and may be misheard.
+export async function askHelper(words, heard = false) {
   try {
     const response = await fetch(`${SERVICE_API}/where`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ q: words, country: country() }),
+      body: JSON.stringify({ q: words, country: country(), heard }),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) return null;

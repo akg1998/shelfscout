@@ -219,6 +219,19 @@ h2 { font: 600 17px/1.3 var(--font-body); }
   position: absolute; right: 4px; top: 5px; width: 44px; height: 44px;
   border: 0; background: none; color: #566176; font-size: 28px; line-height: 1; cursor: pointer;
 }
+/* The microphone of the voice search, left of the clear button. Red while it records. */
+.search.has-voice input { padding-right: 94px; }
+.search-voice {
+  position: absolute; right: 48px; top: 5px; width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; color: #15233b; cursor: pointer;
+}
+.search-voice svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.search-voice.is-on { background: #c62828; color: #ffffff; animation: voice-pulse 1.2s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 7px rgba(198, 40, 40, 0.25); } }
+@media (prefers-reduced-motion: reduce) {
+  .search-voice.is-on { animation: none; }
+}
 
 /* ---- Cards --------------------------------------------------------------- */
 

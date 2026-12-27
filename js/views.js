@@ -17,6 +17,7 @@ import { t, german, lang } from "./lang.js";
 import { SERVICE_API } from "./service.js";
 import { countingOn } from "./count.js";
 import { canUsePhotos } from "./photo.js";
+import { canUseVoice } from "./voice.js";
 import { canHelp } from "./helper.js";
 
 // Make user-typed text safe to place inside HTML.
@@ -399,9 +400,11 @@ export function viewFind(ui) {
     <div class="sign sign-hero">
       <label class="sign-main" for="q" lang="de">Wo finde ich …?</label>
       ${german ? "" : `<span class="sign-also">Where do I find …?</span>`}
-      <form class="search" role="search" data-form="search">
+      <form class="search ${canUseVoice ? "has-voice" : ""}" role="search" data-form="search">
         <input id="q" type="search" value="${esc(ui.query)}" placeholder="${t("pizza, Hefe, bin bags", "Pizza, Hefe, Müllbeutel")}"
           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        ${canUseVoice ? `<button type="button" class="search-voice ${ui.voice ? "is-on" : ""}" data-action="voice" aria-pressed="${Boolean(ui.voice)}"
+          aria-label="${ui.voice ? t("Stop listening", "Aufnahme beenden") : t("Search by voice", "Per Sprache suchen")}">${ICON_MIC}</button>` : ""}
         <button type="button" class="search-clear" data-action="clear-search" aria-label="${t("Clear search", "Suche leeren")}">×</button>
       </form>
     </div>
@@ -459,14 +462,19 @@ function helperBlock(ui, text) {
 }
 
 // The icons of the two photo buttons: a camera, and a picture going up.
+const ICON_MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>`;
 const ICON_CAMERA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
 const ICON_UPLOAD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4"/><path d="M5 15v4h14v-4"/></svg>`;
 
 // What a search by photo is doing or has understood (see findByPhoto in app.js).
 function photoLine(ui) {
+  if (ui.voice) return `<p class="muted" role="status">${ui.voice === "listening" ? t("Listening… say the product.", "Ich höre zu … sag das Produkt.") : t("Working out what you said…", "Finde heraus, was du gesagt hast …")}</p>`;
   const photo = ui.photoFind;
   if (!photo) {
-    return canUsePhotos && !ui.query ? `<p class="muted">${t("Photos go to an AI service to be recognised and are not stored.", "Fotos gehen zum Erkennen an einen KI-Dienst und werden nicht gespeichert.")}</p>` : "";
+    if (!canUsePhotos || ui.query) return "";
+    return `<p class="muted">${canUseVoice
+      ? t("Photos and voice go to an AI service and are not stored.", "Fotos und Sprache gehen an einen KI-Dienst und werden nicht gespeichert.")
+      : t("Photos go to an AI service to be recognised and are not stored.", "Fotos gehen zum Erkennen an einen KI-Dienst und werden nicht gespeichert.")}</p>`;
   }
   if (photo.loading) return `<p class="muted" role="status">${t("Looking at your photo…", "Sehe mir dein Foto an …")}</p>`;
   if (photo.error) return `<p class="notice" role="status">${esc(photo.error)}</p>`;
@@ -847,8 +855,8 @@ export function viewAbout(ui) {
         "<strong>Wörter, die die App nicht kennt:</strong> Ein KI-Helfer findet heraus, welches Produkt du meinst, wie es auf Deutsch heißt und in welchem Bereich es steht. Er ist als „KI-Helfer · kann falsch liegen“ gekennzeichnet; der Bereich stimmt meistens, der deutsche Name weniger zuverlässig."
       )}</p>
       <p>${t(
-        "<strong>Search by photo:</strong> an AI model names the product in your photo. It is usually right for a clear photo of one product, but it can be wrong, so the app always shows what it understood.",
-        "<strong>Suche per Foto:</strong> Ein KI-Modell benennt das Produkt auf deinem Foto. Bei einem klaren Foto von einem Produkt stimmt das meistens, es kann aber falsch sein. Deshalb zeigt die App immer, was sie verstanden hat."
+        "<strong>Search by photo:</strong> an AI model names the product in your photo. It is usually right for a clear photo of one product, but it can be wrong, so the app always shows what it understood. <strong>Search by voice:</strong> an AI speech model writes down what you say. It can mishear, above all in a noisy store, so the words appear in the search box for you to correct.",
+        "<strong>Suche per Foto:</strong> Ein KI-Modell benennt das Produkt auf deinem Foto. Bei einem klaren Foto von einem Produkt stimmt das meistens, es kann aber falsch sein. Deshalb zeigt die App immer, was sie verstanden hat. <strong>Suche per Sprache:</strong> Ein KI-Sprachmodell schreibt auf, was du sagst. Es kann sich verhören, vor allem in einem lauten Markt. Deshalb stehen die Wörter im Suchfeld, und du kannst sie korrigieren."
       )}</p>
       <p>${t(
         "<strong>Brand products:</strong> looked up in Open Food Facts, an open product database. Products that cannot be placed clearly are left out.",
@@ -875,8 +883,8 @@ export function viewAbout(ui) {
         "Findet eine Suche keinen genauen Treffer, werden deine Suchwörter an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das herausfindet, welches Produkt du meinst. Der Dienst speichert die Wörter und die Antwort, nicht wer gefragt hat, damit die nächste Person die Antwort sofort bekommt."
       )}</p>` : ""}
       ${canUsePhotos ? `<p>${t(
-        "When you use the photo search, a barcode is read on your phone and only its number is sent to Open Food Facts. Without a barcode, a small copy of your photo is sent to the ShelfScout service and on to an AI model at Cloudflare, which names the product. The service does not store the photo. Do not photograph people.",
-        "Wenn du die Fotosuche nutzt, wird ein Barcode auf deinem Handy gelesen, und nur seine Nummer wird an Open Food Facts gesendet. Ohne Barcode wird eine kleine Kopie deines Fotos an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das das Produkt benennt. Der Dienst speichert das Foto nicht. Fotografier keine Personen."
+        "When you use the photo search, a barcode is read on your phone and only its number is sent to Open Food Facts. Without a barcode, a small copy of your photo is sent to the ShelfScout service and on to an AI model at Cloudflare, which names the product. The service does not store the photo. Do not photograph people. When you use the voice search, a recording of a few seconds is sent to the ShelfScout service and on to an AI speech model at Cloudflare, which writes down what you said. The service does not store the recording.",
+        "Wenn du die Fotosuche nutzt, wird ein Barcode auf deinem Handy gelesen, und nur seine Nummer wird an Open Food Facts gesendet. Ohne Barcode wird eine kleine Kopie deines Fotos an den ShelfScout-Dienst und von dort an ein KI-Modell bei Cloudflare gesendet, das das Produkt benennt. Der Dienst speichert das Foto nicht. Fotografier keine Personen. Wenn du die Sprachsuche nutzt, wird eine Aufnahme von wenigen Sekunden an den ShelfScout-Dienst und von dort an ein KI-Sprachmodell bei Cloudflare gesendet, das aufschreibt, was du gesagt hast. Der Dienst speichert die Aufnahme nicht."
       )}</p>` : ""}
       <p>${t(
         "When you tap “Show photos of this product”, the name of that product is sent to Open Food Facts (openfoodfacts.org) and the photos load from there. After the first tap, photos load on every product page you open.",

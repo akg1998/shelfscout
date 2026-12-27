@@ -1,7 +1,7 @@
 // Service worker: keeps a copy of the app on the phone so it opens without
 // signal inside the store. Change VERSION whenever app files change.
 
-const VERSION = "shelfscout-v27";
+const VERSION = "shelfscout-v28";
 
 const APP_FILES = [
   "./",
@@ -20,6 +20,7 @@ const APP_FILES = [
   "js/data-local.js",
   "js/locate.js",
   "js/photo.js",
+  "js/voice.js",
   "js/helper.js",
   "js/shops.js",
   "js/route.js",

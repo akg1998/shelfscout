@@ -17,9 +17,12 @@ export function normalize(text) {
     .trim();
 }
 
-// Words that say nothing about the product: "dates in Edeka" means "dates".
+// Words that say nothing about the product: "dates in Edeka" means "dates",
+// and a spoken "where can I find the sour cream" means "sour cream".
 const FILLER = new Set([
   "in", "at", "bei", "im", "near", "me", "where", "wo", "find", "finde", "ich", "buy", "kaufen",
+  "the", "can", "i", "some", "need", "want", "looking", "please", "is", "are",
+  "der", "die", "das", "den", "gibt", "es", "suche", "brauche", "bitte", "kann",
   "german", "germany", "deutsch", "deutsche", "deutschland",
   "edeka", "rewe", "lidl", "aldi", "sud", "nord", "penny", "netto", "kaufland", "norma", "tegut", "globus",
 ]);

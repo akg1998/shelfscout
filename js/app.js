@@ -6,6 +6,7 @@ import * as views from "./views.js";
 import { searchOnline, fetchPhotos, lookUpBarcode } from "./online.js";
 import { readBarcode, recognise } from "./photo.js";
 import { canHelp, askHelper } from "./helper.js";
+import { listen, stopListening } from "./voice.js";
 import { getPosition, nearbyStores, distance } from "./locate.js";
 import { t, lang, setLanguage } from "./lang.js";
 import { count, countingOn, setCounting } from "./count.js";
@@ -31,7 +32,9 @@ const ui = {
   canInstall: false,    // true while the browser offers to install the app
   photos: null,         // photos of one product: { id, loading, error, items }
   checked: "",          // area picked in "Am I in the right place?"
-  photoFind: null,      // search by photo: { loading } or { note } or { error }
+  photoFind: null,      // search by photo or voice: { loading } or { note } or { error }
+  voice: "",            // voice search: "listening", "working" or ""
+  heard: "",            // the search words that came from the voice search
   helper: null,         // the search helper: { query, loading } or { query, answer }
 };
 
@@ -303,7 +306,7 @@ async function runHelper(text) {
   if (ui.query.trim() !== text || !navigator.onLine) return;
   ui.helper = { query: text, loading: true };
   refresh();
-  const answer = await askHelper(text);
+  const answer = await askHelper(text, ui.heard === text);
   if (ui.query.trim() !== text) return; // the user has typed something else meanwhile
 
   // If the app has an entry for what the helper understood, that entry is
@@ -368,6 +371,48 @@ async function findByPhoto(file) {
   }
   render();
   helpSoon(); // the app may have no entry for what the photo shows
+}
+
+// ---- Find by voice ----------------------------------------------------------------
+
+// The user tapped the microphone: record what they say, turn it into text
+// and search for it (see voice.js). A second tap ends the recording early.
+async function findByVoice() {
+  if (ui.voice) return stopListening();
+  ui.voice = "listening";
+  ui.query = "";
+  ui.photoFind = null;
+  ui.helper = null;
+  render();
+
+  let said = "";
+  let problem = "";
+  try {
+    said = await listen(() => {
+      ui.voice = "working";
+      render();
+    });
+    if (!said) problem = t("I did not hear anything. Tap the microphone and say the product.", "Ich habe nichts gehört. Tipp auf das Mikrofon und sag das Produkt.");
+  } catch (error) {
+    problem = ["NotAllowedError", "NotFoundError"].includes(error.name) ? t("Voice search needs the microphone. Allow it for this page, or type the name.", "Die Sprachsuche braucht das Mikrofon. Erlaube es für diese Seite oder tipp den Namen ein.")
+      : !navigator.onLine ? t("You are offline. Voice search needs a connection.", "Du bist offline. Die Sprachsuche braucht eine Verbindung.")
+      : error.status === 429 ? t("Voice search is used up for today. Please type the name instead.", "Die Sprachsuche ist für heute aufgebraucht. Bitte tipp den Namen ein.")
+      : t("Voice search did not answer. Try again in a moment, or type the name.", "Die Sprachsuche antwortet nicht. Versuch es gleich noch einmal oder tipp den Namen ein.");
+  }
+
+  ui.voice = "";
+  if (said) {
+    ui.query = said;
+    ui.heard = said; // tells the helper that these words may be misheard
+    count("use", "voice");
+  } else {
+    ui.photoFind = { error: problem };
+  }
+  render();
+  if (said) {
+    countSearchSoon();
+    helpSoon(true);
+  }
 }
 
 // The two photo buttons are file fields; they report the photo with "change".
@@ -515,6 +560,8 @@ const actions = {
     toast(ADDED);
     renderFrame();
   },
+  // The microphone in the search box.
+  voice: findByVoice,
   "clear-search"() {
     ui.query = "";
     ui.photoFind = null;
